@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.83 · **Fecha:** 24/11/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.84 · **Fecha:** 09/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -79,7 +79,21 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna. La T-0017 · Tarea 45 está fusionada (PR #52; solo en pruebas, producción espera). La siguiente, cuando el propietario diga el próximo paso.
+Ninguna. La T-0018 · Tarea 46 está fusionada (PR #53; solo en pruebas, producción espera). La siguiente, cuando el propietario diga el próximo paso.
+
+---
+
+## 7.0 T-0018 · TAREA 46 (fusionada en el PR #53; solo en pruebas, producción espera): recordatorios en «Salida del reparto», Nacex del viernes y atascados por recoger, en pruebas
+
+**Contexto:** encargo T-0018 copiado por el propietario. El 04/12, a las 10:45 salieron a la vez «Lleva en el reparto lo que va a Nacex…» (`nacex_viernes`, orden 49) y «Salida del reparto» (orden 50); el operario hizo la ruta con la de Nacex y empezó «Salida del reparto» a las 12:15, así que las tiendas vieron la salida a esa hora. Los atascados por recoger solo se veían en «Cerrar incidencias». **Decisión del propietario (09/12/2026):** durante la ruta el operario conduce: son recordatorios, no tareas, en las paradas de «Salida del reparto».
+
+1. Migración `20261209093012_recordatorios_salida_reparto`: la plantilla `nacex_viernes` se desactiva (no se borra); si hubiera alguna pendiente, se cancela con motivo y registro (en pruebas no había ninguna).
+2. `motor.paradas_reparto` (la usan `tarea_activa_de` y `estado_actual_de`, sin cambiarlas): cada entrada añade `tipo` (`sin_granel`, `atascado`, `nacex`). Atascados `por_recoger` con su incidencia de recogida abierta, si la tienda de recogida está en `motor.tiendas_con_bolsa` y, si van a otra tienda del reparto, también esa; texto, el de la incidencia. Nacex, al final: viernes, `hay_envio` y `sale_operario`, según el envío aceptado y los pedidos de Nacex no cancelados.
+3. No cambian las funciones que nombran `nacex_viernes` (`es_del_reparto`, `arrastrar`, `conflicto`, `retrasar_salida_de`, `servidor_preparar_pedido`): la prueba 49 comprueba que sin la tarea funcionan igual.
+4. Prueba 49 nueva; las 01 y 17 ya no esperan la tarea `nacex_viernes` y la 21, la clave `tipo`.
+5. El banco local se rehízo en un contenedor nuevo con la imitación mínima de Supabase de `supabase/tests/LEEME.md`.
+
+**Entrega:** PR **«T-0018 · Tarea 46 — Recordatorios en «Salida del reparto»: Nacex del viernes y atascados por recoger»** (#53). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1073,3 +1087,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.81 | 18/11/2026 | T-0014 · Tarea 42 (atascados: «Mantener» en la tienda), fusionada en el PR #50, con las decisiones de la revisión. §4: en pruebas, solo la prueba nueva de cada cambio; la suite entera, en local. |
 | 1.82 | 23/11/2026 | T-0016 · Tarea 44 (materias primas en «Productos con menos de 2 semanas»), fusionada en el PR #51. |
 | 1.83 | 24/11/2026 | T-0017 · Tarea 45 (sin granel: de otra tienda, solo de las que tienen reparto ese día), fusionada en el PR #52. |
+| 1.84 | 09/12/2026 | T-0018 · Tarea 46 (recordatorios en «Salida del reparto»: Nacex del viernes y atascados por recoger), fusionada en el PR #53. |
