@@ -209,7 +209,7 @@ begin
   r := motor.estado_actual_de(ahora) -> 'reparto_de_hoy';
   perform pg_temp.comprobar('Parada en reparto_de_hoy (panel y tarea activa): «Recoge 2 BZ1 4g en Algorta y déjalas en Portugalete»',
     r -> 'paradas' = jsonb_build_array(jsonb_build_object(
-      'origen_id', pg_temp.d('ALGORTA'), 'origen', 'Algorta', 'destino_id', pg_temp.d('PORTU'), 'destino', 'Portugalete',
+      'tipo', 'sin_granel', 'origen_id', pg_temp.d('ALGORTA'), 'origen', 'Algorta', 'destino_id', pg_temp.d('PORTU'), 'destino', 'Portugalete',
       'producto', 'BZ1', 'formato', '4g', 'cantidad', 2, 'texto', 'Recoge 2 BZ1 4g en Algorta y déjalas en Portugalete'))
     and motor.tarea_activa_de(op, ahora) -> 'reparto_de_hoy' -> 'paradas' = r -> 'paradas', r::text);
   perform pg_temp.comprobar('Lo quitado o de otra tienda no está pendiente de salir del almacén (BZ1: 5 − 5)',

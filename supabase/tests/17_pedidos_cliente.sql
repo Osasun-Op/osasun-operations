@@ -368,10 +368,12 @@ begin
   perform motor.fijar_sale(vie, 'operario');
   r := pg_temp.pedido(op, c_v, 'Unai', 'nacex', null, 2, '2026-11-27 09:00+01', 2);
   t := pg_temp.tarea(vie, 'pedido_nacex_viernes:%');
-  perform pg_temp.comprobar('Viernes: el pedido de Nacex se prepara antes de las 10:45 y lo lleva quien sale de reparto',
+  -- T-0018 · Tarea 46: llevarlo a Nacex ya no es una tarea (nacex_viernes); es un recordatorio en «Salida del reparto».
+  perform pg_temp.comprobar('Viernes: el pedido de Nacex se prepara antes de las 10:45 y lo lleva quien sale de reparto (recordatorio, Tarea 46)',
     t.hora_limite = '2026-11-27 10:45+01' and t.titulo = 'Prepara el pedido de cliente (Nacex) · Unai'
     and (select hay_envio from public.jornadas where id = vie)
-    and exists (select 1 from public.tareas where jornada_id = vie and clave = 'nacex_viernes' and estado = 'pendiente'), r::text);
+    and not exists (select 1 from public.tareas where jornada_id = vie and clave = 'nacex_viernes')
+    and motor.paradas_reparto(vie) -> -1 ->> 'texto' = 'A la vuelta, pasa por Nacex a dejar el pedido de cliente', r::text);
   perform pg_temp.guardar(vie, 'envio', 6, 0, '2026-11-27 09:10+01');
   -- Tarea 14 (cambiada a propósito): el envío preparado va en camino a Gipuzkoa; el pedido de Nacex sale del stock.
   update public.tarea_elementos e set cantidad_hecha = e.cantidad, estado = 'hecho'
