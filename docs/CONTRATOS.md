@@ -1,6 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.35 · **Fecha:** 09/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.36 · **Fecha:** 12/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.36 (T-0019 · Tarea 47) — para Lovable (agente de tienda): la tarea «Explica…».** 🧪 = solo en pruebas. Solo se añaden un tipo de tarea, una función y un mensaje (§9.26); lo de ahora sigue funcionando.
+> 1. **`tienda_hoy().tareas`** puede traer una tarea con **`tipo: "explicar"`** («Explica por qué están las siguientes tareas sin hacer.»), con **`para`** (`{ persona_tienda_id, nombre }`: solo esa persona la contesta) y **`lineas`** (`[{ caso_id, texto, respuesta }]`: una por caso, el más antiguo primero; `texto`, ya montado para enseñarlo tal cual). Sale al empezar su turno quien tiene casos sin contestar, y se contesta cuando la Apertura de ese turno está hecha (`se_puede_marcar`).
+> 2. **Pantalla:** un cuadro de texto por línea (de 10 letras a 200 caracteres) y un botón para enviarlo todo junto: **`contestar_explicacion({ id_cliente, tarea_id, respuestas: [{ caso_id, texto }] })`**, que devuelve `tienda_hoy()`. Errores: `TODAVIA_NO`, `SIN_PERSONA`, **`OTRA_PERSONA`** (nuevo: otra persona en turno), `DATOS_NO_VALIDOS` (con `caso_id`: la línea que hay que corregir), `ESTADO_NO_VALIDO`, `NO_ENCONTRADO`. Mostrar el mensaje tal cual.
+> 3. **Efectivo (§9.11):** en «Otra cantidad», un porqué con menos de 10 letras devuelve `MOTIVO_OBLIGATORIO` con el mensaje «El porqué tiene que tener al menos 10 letras (por ejemplo, monedas para cambio).». La pantalla no cambia: enseña el mensaje como hasta ahora.
+> 4. **Sin cambios para el panel** en esta parte: los casos se guardan en `casos_tienda` (solo los lee Administración) y llegan cada día a las 21:45 por correo (`ESTADO_DEL_SISTEMA.md` E2-8).
 
 > **Cambios en 1.35 (T-0018 · Tarea 46) — sin cambios para Lovable.** 🧪 = solo en pruebas. `reparto_de_hoy.paradas` (§3.2, en `tarea_activa` y en `estado_actual`) trae dos recordatorios más y una clave más en cada entrada, `tipo`: `"sin_granel"` (las de siempre), `"atascado"` (un atascado por recoger: «Recoge 1 caja de … en [tienda] y llévalo …») o `"nacex"` (el viernes: «A la vuelta, pasa por Nacex a dejar el envío», «… el pedido de cliente», «… los pedidos de cliente» o «… el envío y el pedido de cliente»; sin origen ni destino, siempre la última). Las pantallas siguen enseñando `texto`, sin pulsar nada. La tarea «Lleva en el reparto lo que va a Nacex…» (`nacex_viernes`) ya no sale.
 
@@ -1125,7 +1131,7 @@ Sale sola en `tienda_hoy().tareas` **cuando sale el reparto**, en las tiendas qu
        - si la tienda nunca ha entregado una bolsa, solo el último cierre.
      - **Con varios cierres, el texto es otro:** «Bolsa entregada con 180,00 € en efectivo (cierres del 03/11 y 04/11)». `bolsa.efectivo.dias` dice cuáles son.
      - **Un toque** (`marcar_punto`) = entrega X.
-     - **Otra cantidad:** `entregar_efectivo({ elemento_id, cantidad, motivo })`, con el porqué (por ejemplo, «Monedas para cambio»). Sin porqué: `MOTIVO_OBLIGATORIO`. Esos cierres quedan entregados y la diferencia no pasa a la siguiente bolsa (Tarea 34).
+     - **Otra cantidad:** `entregar_efectivo({ elemento_id, cantidad, motivo })`, con el porqué (por ejemplo, «Monedas para cambio»). Sin porqué: `MOTIVO_OBLIGATORIO`. **Desde la Tarea 47 🧪**, el porqué necesita al menos 10 letras (no cuentan espacios, números ni signos): si no, `MOTIVO_OBLIGATORIO` con «El porqué tiene que tener al menos 10 letras (por ejemplo, monedas para cambio).». Esos cierres quedan entregados y la diferencia no pasa a la siguiente bolsa (Tarea 34).
      - **Sin cierre anterior** (`efectivo_esperado: null`, texto «Bolsa de ayer entregada: di cuánto efectivo»): hay que decir la cantidad; un toque responde `FALTAN_DATOS` con `pide: "efectivo"`. Desde la Tarea 34, también si todos los cierres anteriores ya se han entregado.
 - Con los dos puntos, la tarea queda hecha y sale «Coloca y apunta la reposición».
 - **`entregar_efectivo(elemento_id, cantidad?, motivo?)`:** euros con dos decimales como máximo; `motivo`, una línea (200 letras). **Salida:** `tienda_hoy()` actualizado. **Errores:** `NO_ENCONTRADO`, `TODAVIA_NO`, `SIN_PERSONA`, `ESTADO_NO_VALIDO`, `FALTAN_DATOS`, `MOTIVO_OBLIGATORIO`, `DATOS_NO_VALIDOS`.
@@ -1202,7 +1208,7 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
 | Código | Qué hace la pantalla |
 | --- | --- |
 | `FALTAN_DATOS` | `error.pide` dice qué: `"efectivo"` → pedir la cantidad y llamar a `entregar_efectivo`; `"cierre_caja"` → pedir Z, nº de ventas, efectivo y Glovo y llamar a `cerrar_caja`; `"cierre_caja_corto"` (Tarea 30b) → pedir Z y nº de ventas y llamar a `cerrar_caja` sin efectivo ni Glovo. |
-| `MOTIVO_OBLIGATORIO` | En el efectivo: pedir el porqué de la otra cantidad y repetir `entregar_efectivo` con `motivo`. |
+| `MOTIVO_OBLIGATORIO` | En el efectivo: pedir el porqué de la otra cantidad y repetir `entregar_efectivo` con `motivo`. Desde la Tarea 47, también si el porqué tiene menos de 10 letras: mostrar el mensaje tal cual. |
 
 ### 9.19 `tiendas()` 🧪 (Tarea 29)
 Las tiendas activas, para elegir a cuál mandar un aviso (Administración y el operario; una tienda, `NO_AUTORIZADO`): `{ tiendas: [{ id, codigo, nombre }] }`, por nombre. Con «Todas» se manda sin `tienda_id`.
@@ -1335,3 +1341,40 @@ Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8 v1.62, «Marcas en las p
   - **Qué guarda:** quién ha entrado y cuándo. `resumen_tienda` sigue siendo solo de lectura.
   - **Salida:** `{ centro_id, marcas }`, con las marcas de ese centro ya al día.
   - **Errores:** `NO_ENCONTRADO`; `NO_AUTORIZADO` para el operario o una tienda.
+
+### 9.26 «Explica por qué están las siguientes tareas sin hacer.»: `tienda_hoy()` · `contestar_explicacion(id_cliente, tarea_id, respuestas)` 🧪 (T-0019 · Tarea 47)
+Decisión del propietario (12/12/2026; `ESTADO_DEL_SISTEMA.md` E2-8, «Explicar lo no hecho y los retrasos»). La tablet es el registro válido: cada día, a las 21:45, el servidor apunta lo que una tienda propia ha dejado sin hacer o a medias, los retrasos al abrir y los turnos sin abrir en la app (los **casos**). Quien estaba en ese turno lo explica en su próximo turno, con esta tarea.
+- **Cuándo sale:** al empezar su turno (`empezar_turno`, §9.3) una persona que tiene casos sin contestar. Una por persona y turno. Las franquicias no la tienen.
+- **El objeto** (§9.2), con dos claves más:
+```json
+{
+  "id": "…", "clave": "explicar:…:manana", "titulo": "Explica por qué están las siguientes tareas sin hacer.", "porque": null,
+  "tipo": "explicar", "hora": "10:50", "estado": "pendiente", "se_puede_marcar": false, "no_hecha": false, "motivo": null,
+  "puntos": [],
+  "para": { "persona_tienda_id": "…", "nombre": "Ane" },
+  "lineas": [
+    { "caso_id": "…", "texto": "jue 10/12 · mañana · Retraso al abrir: 23 min (empezó a las 11:23; abre a las 11:00)", "respuesta": null },
+    { "caso_id": "…", "texto": "jue 10/12 · mañana · No hecha: Revisa las muestras", "respuesta": null },
+    { "caso_id": "…", "texto": "mié 03/12 · tarde · A medias: Cierre del día (falta: Cierre de caja en la app: Z, nº de ventas, efectivo y Glovo)", "respuesta": null }
+  ]
+}
+```
+  - **`lineas`:** una por caso, el más antiguo primero. Enseñar `texto` tal cual. `respuesta` viene rellena cuando ya se ha contestado.
+  - **`para`:** solo esa persona la contesta, y mientras esté en turno. Si está otra, se puede enseñar la tarea, pero contestar da `OTRA_PERSONA`.
+  - **`se_puede_marcar`:** `true` cuando la Apertura de ese turno está hecha y no ha pasado su hora límite (el fin del turno más el margen de 60 minutos). Antes de la Apertura, en gris («Primero, la apertura del turno.»). **No bloquea** las demás tareas ni el cierre.
+  - **`no_hecha`:** siempre `false`: no cuenta como tarea sin hacer.
+  - **Si no se contesta a tiempo:** a las 21:45 queda `estado: "cancelada"` con `motivo` «Sin respuesta: le vuelve a salir en su próximo turno». Los casos quedan «sin respuesta» y vuelven a salir en su próximo turno, con lo que falte. Los casos no desaparecen nunca.
+- **`contestar_explicacion({ id_cliente, tarea_id, respuestas })`:** todas las líneas a la vez. `respuestas` = `[{ caso_id, texto }]`, una por línea.
+  - Cada `texto`: **al menos 10 letras** (no cuentan espacios, números ni signos) y **200 caracteres como máximo**. Los espacios de más se quitan.
+  - **Salida:** `tienda_hoy()` actualizado. La tarea queda hecha (`hecha_por`: quien está) y cada línea, con su `respuesta`.
+  - **`id_cliente`** (uuid generado en la pantalla): repetir la misma llamada no da error.
+  - **Errores:**
+
+| Código | Cuándo | Qué hace la pantalla |
+| --- | --- | --- |
+| `TODAVIA_NO` | Falta la Apertura del turno («Primero, la apertura del turno.»). | Mostrar el mensaje. |
+| `SIN_PERSONA` | No hay nadie en turno. | Como siempre (§9.10). |
+| `OTRA_PERSONA` | Está en turno otra persona («Esta tarea es de Ane: solo puede contestarla esa persona, en su turno.»; trae `persona_tienda_id` y `nombre`). | Mostrar el mensaje. |
+| `DATOS_NO_VALIDOS` | Falta una línea («Falta la respuesta de «…».»), es muy corta («… es muy corta: escribe al menos 10 letras.»), muy larga («… es demasiado larga: 200 caracteres como máximo.»), o no es de esta tarea («Esa línea no es de esta tarea.»). Trae `caso_id`. | Mostrar el mensaje junto a esa línea y dejar corregir. |
+| `ESTADO_NO_VALIDO` | Ha pasado la hora («Ya ha pasado la hora: te vuelve a salir en tu próximo turno.») o ya está cerrada («Esta tarea ya está cerrada.»). | Mostrar el mensaje y recargar `tienda_hoy()`. |
+| `NO_ENCONTRADO` | La tarea no es de esta tienda. | Mostrar el mensaje. |
