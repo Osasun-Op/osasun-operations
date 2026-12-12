@@ -17,6 +17,9 @@ insert into public.configuracion (clave, centro_id, valor) values ('operario_por
 on conflict (clave, centro_id) do update set valor = excluded.valor;
 insert into public.configuracion (clave, centro_id, valor) values ('correo_administracion', null, '"administracion@osasun.invalid"')
 on conflict (clave, centro_id) do update set valor = excluded.valor;
+-- «Explica…» activa, aunque esté en pausa (prueba 51).
+insert into public.configuracion (clave, centro_id, valor) values ('explica_tiendas_activa', null, 'true')
+on conflict (clave, centro_id) do update set valor = excluded.valor;
 
 create temp table _r (n serial, prueba text, ok boolean, detalle text) on commit drop;
 grant all on _r to authenticated, anon;
