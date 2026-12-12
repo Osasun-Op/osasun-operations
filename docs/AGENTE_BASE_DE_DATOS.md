@@ -94,6 +94,8 @@ Ninguna. La T-0019 · Tarea 47 está fusionada (PR #54; solo en pruebas, producc
 5. Correo: `motor.correo_tiendas`, por `servidor_correo_reclamar`. Efectivo: `entregar_efectivo_de` pide 10 letras en el motivo de «Otra cantidad» (`motor.letras`).
 6. Prueba 50 nueva (34 comprobaciones). Las demás, sin cambios (la 17 sigue fallando por la fecha, como en `main`).
 
+**Revisión del propietario (12/12/2026):** de acuerdo con sacar el turno de su hora en las tareas sin turno propio y con reusar `MOTIVO_OBLIGATORIO`; la marca «N sin hacer» de 21:30 a 21:45 se deja así; la prueba 17 no se toca. El proceso sigue activo en pruebas, pero si la pantalla de tienda de «Explica…» no está el domingo 13/12 por la noche, se para solo la creación de las «Explica…» (los casos y el correo siguen) y se avisa al propietario.
+
 **Entrega:** PR **«T-0019 · Tarea 47 — Tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45»** (#54). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
