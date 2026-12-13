@@ -181,6 +181,11 @@ begin
   perform pg_temp.comprobar('El correo sale por el mecanismo de siempre (servidor_correo_reclamar), con su asunto',
     (r -> 'enviar')::boolean and r ->> 'destino' = 'administracion@osasun.invalid'
     and r ->> 'asunto' like 'Tiendas · miércoles 03/02 · 5 sin hacer o con retraso · %', r::text);
+  -- Arreglo (13/12): apuntar el resultado del envío, con la fecha como ref.
+  r := public.servidor_correo_respuesta('tiendas_diario', '2027-02-03', 'enviado', 'resend:prueba');
+  perform pg_temp.comprobar('El resultado del envío se apunta (la ref es la fecha): el correo queda enviado',
+    (r ->> 'ok')::boolean and r ->> 'estado' = 'enviado'
+    and (select estado from motor.correos where tipo = 'tiendas_diario' and ref = '2027-02-03') = 'enviado', r::text);
 end;
 $$;
 
