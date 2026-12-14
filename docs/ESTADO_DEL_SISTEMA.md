@@ -430,6 +430,7 @@ Las tiendas dejarán las plantillas de ventas de Sheets y apuntarán cada venta 
 - **Nombres:** se comparan sin mayúsculas y sin ningún espacio («4g» y «4 g» son el mismo) y se guardan como se escriben, sin los espacios de los extremos (decisión del propietario).
 - **Registro:** cada cambio, con quién y cuándo; los cambios de precio, con el anterior y el nuevo.
 - **No cambia nada de lo de hoy:** los productos del reparto, de las tiendas (`productos_tienda`) y de la lectura de Sheets siguen saliendo de la hoja.
+- **Revisión del propietario (14/12/2026, PR #57):** las tablas, como `compras` (nadie escribe; Administración puede leerlas). De acuerdo con las reglas concretadas en el PR: un formato no cambia de categoría; no se quita el precio de un formato que toma un producto a la venta; el complemento no va sin precio; a un pack desactivado no se le exigen formatos activos.
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
