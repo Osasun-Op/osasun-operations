@@ -492,6 +492,18 @@ begin
     exists (select 1 from public.recuentos_tienda) and exists (select 1 from public.recuento_tienda_lineas));
 end;
 $$;
+-- Respuesta a la duda 2 del PR #59: cierres_caja() del panel trae tarjeta, coincide y motivo.
+do $$
+declare
+  v_c jsonb := public.cierres_caja('2027-02-03', '2027-02-04', (select id from public.centros_trabajo where codigo = 'BASAURI')) -> 'cierres';
+begin
+  perform pg_temp.comprobar('Administración: cierres_caja() trae tarjeta, coincide y motivo (cuadrado con la app y a mano)',
+    jsonb_array_length(v_c) = 2
+    and v_c -> 0 @> '{"fecha": "2027-02-04", "z": 50, "tarjeta": 37, "coincide": false, "motivo": "Faltan cinco euros en el cajón"}'
+    and (v_c -> 0 ->> 'efectivo')::numeric = 13
+    and v_c -> 1 @> '{"fecha": "2027-02-03", "z": 100, "tarjeta": null, "coincide": null, "motivo": null}', v_c::text);
+end;
+$$;
 reset role;
 
 select prueba, case when ok then 'OK' else 'FALLO' end as resultado, detalle from _r order by n;

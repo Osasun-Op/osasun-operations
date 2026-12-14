@@ -2,7 +2,7 @@
 
 **Versión:** 1.87 · **Fecha:** 14/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (83 migraciones; la última, el recuento de cajas y el cierre de caja con los totales de la app, T-0021 · Tarea 50, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (84 migraciones; las dos últimas, el recuento de cajas y el cierre de caja con los totales de la app, con el panel de cierres, T-0021 · Tarea 50, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -669,4 +669,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.84 | 14/12/2026 | E2-8 (T-0019 · Tarea 47, PR #56): el propietario reactiva «Explica…» en pruebas (ajuste a true) y borra los 12 casos del sábado 12/12 (cierre antes por una causa puntual); sale desde el 15/12 con los casos del 14/12. |
 | 1.85 | 14/12/2026 | §9 (T-0020 · Tarea 48, PR #57): el catálogo de venta de las tiendas pasa a la base de datos (categorías, formatos con precio, productos y packs), llevado por Administración desde el panel; precarga con los precios del propietario. Solo en pruebas. Cabecera al día (81 migraciones). |
 | 1.86 | 14/12/2026 | §9 (T-0021 · Tarea 49, PR #58): ventas en la tablet venta a venta (cajas, packs, regalos, Glovo, pendientes de entregar y anulaciones) y stock de cada tienda por producto y formato, detrás del ajuste por tienda `ventas_tienda_activa` (apagado en todas). Solo en pruebas. Cabecera al día (82 migraciones). Fila añadida en el PR #59. |
-| 1.87 | 14/12/2026 | §9 (T-0021 · Tarea 50, PR #59): recuento de cajas a ciegas en dos vueltas, cerrado con «Está todo contado»; el stock fijado al contar; al anular, solo vuelve lo movido después del recuento; cierre de caja cuadrado con la Z con los totales de la app; efectivo de la bolsa desde la app; apartado en el correo de las 21:45. Solo con ventas activas y solo en pruebas. Cabecera al día (83 migraciones). |
+| 1.87 | 14/12/2026 | §9 (T-0021 · Tarea 50, PR #59): recuento de cajas a ciegas en dos vueltas, cerrado con «Está todo contado»; el stock fijado al contar; al anular, solo vuelve lo movido después del recuento; cierre de caja cuadrado con la Z con los totales de la app; efectivo de la bolsa desde la app; apartado en el correo de las 21:45; el panel de cierres de caja trae tarjeta, coincide y motivo. Solo con ventas activas y solo en pruebas. Cabecera al día (84 migraciones). |

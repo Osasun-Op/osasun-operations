@@ -114,7 +114,15 @@ Ninguna nueva. La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los
    - `anular_venta_guardada`: no devuelve lo movido antes de fijar esa línea en un recuento.
    - `correo_tiendas`: el apartado «VENTAS EN LA TABLET», solo si abre alguna tienda con ventas activas.
 4. **Registro:** `recuento_contado`, `recuento_cerrado` y `caja_cuadrada`.
-5. **Pruebas:** la 54 es nueva (51 comprobaciones). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+5. **Migración `20261214220012_cierres_caja_cuadre`** (respuesta a la duda 2): `motor.cierres_caja_de` trae además `tarjeta`, `coincide` y `motivo`. Solo se añaden claves; también llegan al último cierre del panel por tienda.
+6. **Pruebas:** la 54 es nueva (52 comprobaciones). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+
+**Revisión del propietario (14/12/2026, PR #59):**
+1. El primer recuento es como los demás: el stock se carga antes de activar las ventas en la tienda.
+2. El panel enseña si la caja coincidía: `cierres_caja()` trae `tarjeta`, `coincide` y `motivo` (migración `20261214220012`).
+3. Las ventas no se van a encender y apagar, y menos a mitad de día. El ajuste solo se cambia en la base de datos, con su aprobación: no hay nada que cambiarlo en la app.
+4. Las franquicias con ventas activas guardan también el efectivo y Glovo de la app: de acuerdo.
+5. El correo sale solo los días que abren las propias, como hasta ahora: de acuerdo.
 
 **Entrega:** PR **«T-0021 · Tarea 50 — Recuento de cajas y cierre de caja con los totales de la app»** (#59). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
