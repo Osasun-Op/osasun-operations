@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.86 · **Fecha:** 14/12/2026 · **Estado:**
+**Versión:** 1.87 · **Fecha:** 14/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (82 migraciones; la última, las ventas en la tablet, T-0021 · Tarea 49, PR #58, apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (83 migraciones; la última, el recuento de cajas y el cierre de caja con los totales de la app, T-0021 · Tarea 50, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -441,8 +441,17 @@ Todas las tiendas (propias y franquicias) apuntarán cada venta en la tablet, co
 - **Cajas pendientes de entregar:** se cobran hoy, con el nombre del cliente; restan del stock al entregarlas (puede ser otra variedad de la misma categoría y formato).
 - **Stock de la tienda:** la suma de sus movimientos por producto y formato (venta, regalo, entrega, anulación). No bloquea en 0. El reparto y los envíos aún no suman (T-0022).
 - **Totales del día:** el nº de ventas que se compara con la Z cuenta solo las de efectivo y tarjeta con total mayor que 0; Glovo y las de solo regalos van aparte (decisión del propietario, 14/12/2026). Z = efectivo + tarjeta.
-- **Anular:** las de hoy, la tienda, con un porqué de 10 letras (vuelve el stock); las de días pasados, las pide la tienda (con la venta correcta, si hace falta) y las decide Administración, sin tocar el stock. Nada se borra.
-- **Sigue igual:** el cierre de caja y «Recibe la bolsa». El recuento de cajas y el cierre de caja con los totales de la app son la Tarea 50 (PR aparte).
+- **Anular:** las de hoy, la tienda, con un porqué de 10 letras (vuelve el stock, salvo lo que ya estaba en un recuento: ver abajo); las de días pasados, las pide la tienda (con la venta correcta, si hace falta) y las decide Administración, sin tocar el stock. Nada se borra.
+
+### Recuento de cajas y cierre de caja con la app (T-0021 · Tarea 50, decisiones del propietario del 14/12/2026)
+Solo en las tiendas con `ventas_tienda_activa` (propias y franquicias); con el ajuste en `false`, todo como antes (`CONTRATOS.md` §9.28). 🧪 Solo en pruebas.
+- **«Recuento de cajas»:** tarea aparte en el último turno, **30 minutos antes de cerrar** (se puede seguir vendiendo). **A ciegas** (la tienda nunca ve la cifra de la app). Salen los productos activos («a la venta» o «solo regalo») con stock distinto de 0 en la tienda, también en negativo; ni los de stock 0 ni los desactivados. Se cuenta **todo de una vez**, por categoría y en el orden del catálogo.
+- **Dos vueltas:** la primera con todas las líneas; las que no coinciden se vuelven a contar (sin decir la cifra) y **lo de la segunda vuelta queda como bueno**, con su diferencia. **El stock de cada línea queda fijado en el momento de contarla**; las ventas de después siguen restando. El primer recuento es como los demás: antes de activar una tienda se carga su stock (T-0024).
+- **Se cierra a mano con «Está todo contado»** (con confirmación). No se puede cerrar con líneas sin contar: si una caja no aparece, se cuenta 0. Si no se hace, no pasa al día siguiente: queda como no hecha (en las propias, cuenta para las «Explica…» como las demás) y el correo dice «sin hacer».
+- **Anular después del recuento:** solo vuelven al stock las cajas movidas después de contar esa línea; lo de antes ya está en lo contado.
+- **Cierre de caja** (propias, en «Cierre del día»; franquicias, en «Cierre de caja»): espera al recuento («Haz primero el recuento de cajas.») y se cuadra con la Z: la tienda ve los totales de la app y dice si coincide; si no, un porqué de 10 letras. `cierres_caja` guarda los totales de la app (Z = efectivo + tarjeta, nº de ventas, efectivo, tarjeta y Glovo), si coincide y el porqué; la Z real del TPV no se apunta.
+- **«Recibe la bolsa»:** el efectivo esperado sale de las ventas en efectivo de la app.
+- **Correo de las 21:45:** un apartado por tienda con ventas activas, con el recuento (sin hacer, sin diferencias o las diferencias línea a línea) y el cierre de caja (coincide, no coincide con su porqué, o sin hacer).
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
@@ -659,3 +668,5 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.83 | 13/12/2026 | E2-8 (T-0019 · Tarea 47, PR #55): «Explica…» en pausa en pruebas hasta que esté la pantalla de tienda (los casos y el correo siguen); arreglado el apunte del envío del correo diario (el del 12/12 llegó, pero constaba «enviando»). Cabecera al día (80 migraciones). |
 | 1.84 | 14/12/2026 | E2-8 (T-0019 · Tarea 47, PR #56): el propietario reactiva «Explica…» en pruebas (ajuste a true) y borra los 12 casos del sábado 12/12 (cierre antes por una causa puntual); sale desde el 15/12 con los casos del 14/12. |
 | 1.85 | 14/12/2026 | §9 (T-0020 · Tarea 48, PR #57): el catálogo de venta de las tiendas pasa a la base de datos (categorías, formatos con precio, productos y packs), llevado por Administración desde el panel; precarga con los precios del propietario. Solo en pruebas. Cabecera al día (81 migraciones). |
+| 1.86 | 14/12/2026 | §9 (T-0021 · Tarea 49, PR #58): ventas en la tablet venta a venta (cajas, packs, regalos, Glovo, pendientes de entregar y anulaciones) y stock de cada tienda por producto y formato, detrás del ajuste por tienda `ventas_tienda_activa` (apagado en todas). Solo en pruebas. Cabecera al día (82 migraciones). Fila añadida en el PR #59. |
+| 1.87 | 14/12/2026 | §9 (T-0021 · Tarea 50, PR #59): recuento de cajas a ciegas en dos vueltas, cerrado con «Está todo contado»; el stock fijado al contar; al anular, solo vuelve lo movido después del recuento; cierre de caja cuadrado con la Z con los totales de la app; efectivo de la bolsa desde la app; apartado en el correo de las 21:45. Solo con ventas activas y solo en pruebas. Cabecera al día (83 migraciones). |

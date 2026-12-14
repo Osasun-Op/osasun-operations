@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.87 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.88 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -79,7 +79,44 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), en un PR aparte, después de fusionar la Tarea 49 (PR #58; solo en pruebas, producción espera). Antes de hacerla, se enseña al propietario cómo queda el recuento. De acuerdo (14/12/2026): se cierra a mano con «Está todo contado», el stock queda fijado al contar y al anular solo vuelven las cajas de ventas hechas después del recuento.
+Ninguna nueva. La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app) está en el PR #59, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0021 · TAREA 50 (fusionada en el PR #59; solo en pruebas, producción espera): recuento de cajas y cierre de caja con los totales de la app, en pruebas
+
+**Contexto:** segunda parte del encargo T-0021 (`ESTADO_DEL_SISTEMA.md` §9, «Recuento de cajas y cierre de caja con la app»). Solo en las tiendas con `ventas_tienda_activa`; con `false`, todo como antes. **Lo que decidió el propietario (14/12/2026):**
+- **El recuento:** tarea aparte, solo con ventas activas, en el último turno, 30 minutos antes de cerrar; se puede seguir vendiendo. Se cierra a mano con «Está todo contado». El stock queda fijado en el momento de contar. Al anular, solo vuelven las cajas de ventas hechas después del recuento.
+- **Qué se cuenta:** salen los productos activos («a la venta» o «solo regalo») con stock distinto de 0, también en negativo. No salen los de stock 0 ni los desactivados. Se cuenta todo de una vez, agrupado por categoría en el orden del catálogo. La primera vuelta va con todas las líneas; la segunda, solo con las que no coinciden.
+- **El primer recuento es como los demás:** antes de activar una tienda se carga su stock (T-0024).
+- **Recuento sin hacer:** no pasa al día siguiente, el correo dice «sin hacer» y en las propias cuenta para las «Explica…» como las demás. No se cierra con líneas sin contar: si una caja no aparece, se cuenta 0.
+- **Cierre de caja:** espera al recuento. `cuadrar_caja(elemento_id, coincide, motivo)`, con motivo de 10 letras si no coincide.
+- **`cierres_caja`:** guarda los totales de la app (z = efectivo + tarjeta), más `tarjeta`, `coincide` y `motivo`.
+- **Efectivo de la bolsa:** el esperado sale de la app.
+- **Franquicias:** el cierre corto también se cuadra, con el punto «Cierre de caja: ¿coincide con la Z?».
+
+**Lo hecho:**
+1. **Migración `20261214210012_recuento_y_cierre_caja`:**
+   - contenido nuevo `recuento_cajas`;
+   - tablas `recuentos_tienda` (una por tarea, con las dos vueltas y el cierre) y `recuento_tienda_lineas` (lo contado y lo que decía la app en cada vuelta, la diferencia y desde cuándo queda fijada);
+   - motivo `recuento` en `movimientos_stock_tienda`, con `recuento_linea_id`;
+   - columnas `tarjeta`, `coincide` y `motivo` en `cierres_caja`;
+   - plantilla `recuento_cajas` en cada tienda (`fin` −30, L–S, orden 85). Solo se crea con ventas activas: lo decide `motor.insertar_desde_plantilla` al generar la jornada.
+2. **Tienda:**
+   - `recuento_cajas(tarea_id)`: las líneas sin cifras.
+   - `contar_cajas(id_cliente, tarea_id, conteo)`, en dos vueltas. Si se repite con el mismo `id_cliente`, no guarda otra vez. Las líneas que coinciden quedan fijadas en la primera vuelta. En la segunda, el ajuste es la diferencia con la app en ese momento, con un movimiento `recuento`.
+   - `terminar_recuento(tarea_id)`: «Está todo contado».
+   - `cuadrar_caja(elemento_id, coincide, motivo)`. Sin el recuento cerrado da `RECUENTO_PENDIENTE` «Haz primero el recuento de cajas.».
+3. **Funciones rehechas.** Cada cambio va marcado «T-0021 · Tarea 50» y se ha comprobado con `scripts/comparar_funciones.py`; las líneas que «pierden» son las envueltas en el `case` o el `elsif` nuevos.
+   - `insertar_desde_plantilla`: el recuento, solo con ventas activas.
+   - `marcar_punto_de` y `cerrar_caja_de`: con ventas activas, piden `cuadrar_caja`.
+   - `tarea_tienda_json`: con ventas activas, el texto, el `pide`, `caja` y `recuento`; para las tiendas sin activar, la misma salida.
+   - `anular_venta_guardada`: no devuelve lo movido antes de fijar esa línea en un recuento.
+   - `correo_tiendas`: el apartado «VENTAS EN LA TABLET», solo si abre alguna tienda con ventas activas.
+4. **Registro:** `recuento_contado`, `recuento_cerrado` y `caja_cuadrada`.
+5. **Pruebas:** la 54 es nueva (51 comprobaciones). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+
+**Entrega:** PR **«T-0021 · Tarea 50 — Recuento de cajas y cierre de caja con los totales de la app»** (#59). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1143,3 +1180,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.85 | 12/12/2026 | T-0019 · Tarea 47 (tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45), fusionada en el PR #54. |
 | 1.86 | 14/12/2026 | T-0020 · Tarea 48 (catálogo de productos, precios y packs), fusionada en el PR #57. |
 | 1.87 | 14/12/2026 | T-0021 · Tarea 49 (ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones), fusionada en el PR #58. |
+| 1.88 | 14/12/2026 | T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), fusionada en el PR #59. |
