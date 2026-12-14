@@ -1,6 +1,13 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.37 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.38 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.38 (T-0021 · Tarea 49) — para Lovable (agente de tienda y agente del panel): las ventas en la tablet.** 🧪 = solo en pruebas. Solo se añaden diez funciones y una clave en `tienda_hoy()` (§9.27); lo de ahora sigue funcionando. **Todo va detrás del ajuste por tienda `ventas_tienda_activa`** (de momento, `false` en todas): con `false` la tienda sigue exactamente igual.
+> 1. **`tienda_hoy().ventas_activas`** (`true`/`false`): si es `true`, **la tablet enseña «Nueva venta», «Mis ventas» y «Pendientes de entregar»**; si es `false`, nada de esto (las funciones nuevas devuelven `NO_AUTORIZADO` «Las ventas en la tablet todavía no están activadas en esta tienda.»).
+> 2. **Tablet, «Nueva venta»:** el catálogo con **`catalogo_venta()`**; el total mientras se monta con **`precio_venta(lineas, forma_pago, importe_glovo?)`** (no guarda nada); al cobrar, **`vender(id_cliente, lineas, forma_pago, importe_glovo?, cliente?)`**, que devuelve la venta y el resumen del día. Forma de pago: Efectivo, Tarjeta/Bizum o Glovo (con el importe de Glovo).
+> 3. **Tablet, «Mis ventas»** (`mis_ventas(fecha?)`, con los totales del día) con **«Anular»** (`anular_venta`, las de hoy) y **«Pedir anulación»** (`pedir_anulacion`, las de otros días, opcionalmente con la venta correcta). **«Pendientes de entregar»** (`pendientes_entregar()`, `entregar_pendiente`).
+> 4. **Panel:** **`solicitudes_ventas_pendientes()`** y **`decidir_anulacion(solicitud_id, aprobar, nota?)`** para las anulaciones que piden las tiendas. Administración puede leer las tablas `ventas`, `venta_lineas`, `movimientos_stock_tienda` y `solicitudes_anulacion_venta`.
+> 5. **El cierre de caja no cambia todavía** (`cerrar_caja`, `entregar_efectivo`): el recuento de cajas y el cierre con los totales de la app llegan en la Tarea 50.
 
 > **Cambios en 1.37 (T-0020 · Tarea 48) — para Lovable (agente del panel): el catálogo de productos, precios y packs.** 🧪 = solo en pruebas. Solo se añaden cinco funciones de Administración (§4.6); nada de lo que hay cambia (`catalogo` del reparto, §3.13, y `productos_tienda`, §9, siguen igual, con los productos de la hoja). **El panel las usará** para la pantalla nueva «Catálogo» (categorías con sus formatos y precios, productos y packs; activar y desactivar, sin borrar). Las tiendas todavía no lo ven: la venta en la tablet es la T-0021.
 > 1. **`catalogo_productos()`** → el catálogo entero, incluido lo desactivado, con los precios que valen ya calculados.
@@ -357,6 +364,8 @@ Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
 | `crear_incidencia_tienda` | BD | ✔ | — | 🧪 Tarea 30 |
 | `confirmar_envio` | BD | ✔ | — | 🧪 Tarea 30b |
 | `crear_pedido_tienda` | BD | ✔ | — | 🧪 Tarea 30c |
+| `catalogo_venta` · `precio_venta` · `vender` · `mis_ventas` · `anular_venta` · `pedir_anulacion` · `pendientes_entregar` · `entregar_pendiente` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 49 (§9.27) |
+| `solicitudes_ventas_pendientes` · `decidir_anulacion` | BD | — | ✔ | 🧪 T-0021 · Tarea 49 (§9.27) |
 | Todas las del almacén y las de Administración de arriba | — | — (`NO_AUTORIZADO`) | — | 🧪 Tarea 27 |
 
 ## 3. Operario
@@ -1061,6 +1070,7 @@ Todo lo de la tableta para hoy, de una vez. Si la jornada de hoy no existe, la c
 - **Tarea 30b:** `envios` y `envios_sin_confirmar` (§9.21).
 - **Tarea 30c:** `pedidos` (§9.22).
 - **Tarea 31:** `atascados`, `ofertas_atascados`, `atascados_pedidos` y `promociones` (§9.23).
+- **T-0021 · Tarea 49:** `ventas_activas` (`true`/`false`): si la tienda apunta las ventas en la tablet (§9.27).
 
 ### 9.2 Objeto tarea de la tienda 🧪
 ```json
@@ -1431,3 +1441,93 @@ Decisión del propietario (12/12/2026; `ESTADO_DEL_SISTEMA.md` E2-8, «Explicar 
 | `DATOS_NO_VALIDOS` | Falta una línea («Falta la respuesta de «…».»), es muy corta («… es muy corta: escribe al menos 10 letras.»), muy larga («… es demasiado larga: 200 caracteres como máximo.»), o no es de esta tarea («Esa línea no es de esta tarea.»). Trae `caso_id`. | Mostrar el mensaje junto a esa línea y dejar corregir. |
 | `ESTADO_NO_VALIDO` | Ha pasado la hora («Ya ha pasado la hora: te vuelve a salir en tu próximo turno.») o ya está cerrada («Esta tarea ya está cerrada.»). | Mostrar el mensaje y recargar `tienda_hoy()`. |
 | `NO_ENCONTRADO` | La tarea no es de esta tienda. | Mostrar el mensaje. |
+
+### 9.27 Ventas en la tablet: `catalogo_venta` · `precio_venta` · `vender` · `mis_ventas` · `pendientes_entregar` · `entregar_pendiente` · `anular_venta` · `pedir_anulacion` · `solicitudes_ventas_pendientes` · `decidir_anulacion` 🧪 (T-0021 · Tarea 49)
+Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias) apuntarán cada venta en la tablet; **el TPV sigue cobrando y dando el ticket** (lo fiscal). La tablet es lo operativo: qué se vende, el stock de la tienda y el cierre de caja. Usa el catálogo de §4.6.
+- **Ajuste por tienda `ventas_tienda_activa`** (lo cambia el propietario; de momento `false` en todas). Con `false`, `tienda_hoy().ventas_activas` es `false`, la tablet no enseña nada de esto y las funciones de la tienda devuelven `NO_AUTORIZADO` «Las ventas en la tablet todavía no están activadas en esta tienda.».
+- **Quién:** las ocho primeras, la cuenta de la tienda (y siempre con alguien en turno para guardar: si no, `SIN_PERSONA`, y la pantalla pide «¿Quién eres?» como siempre). Las dos de las anulaciones pedidas, solo Administración. El resto, `NO_AUTORIZADO`.
+- **Importes:** en euros, números (`13`, `13.5`). `*_texto` ya viene montado para enseñarlo tal cual («13,00 €»).
+
+**`catalogo_venta()`** (tablet) → lo que se puede vender ahora, en su orden:
+```
+{ categorias: [ { id, nombre, productos: [ { id, nombre, formatos: [ { formato_id, nombre, precio, precio_complemento } ] } ] } ],
+  regalos:    [ { producto_id, nombre, categoria, formatos: [ { formato_id, nombre } ] } ],
+  packs:      [ { id, nombre, precio, cajas: [ { formato_id, categoria, formato, cantidad, variedades: [ { producto_id, nombre } ] } ] } ] }
+```
+- `categorias`: solo categorías activas con productos **a la venta**, y de cada uno sus formatos activos con precio (`precio_complemento`: `null` si no tiene).
+- `regalos`: los productos **solo regalo**. Los productos a la venta también se pueden regalar (con sus formatos de `categorias`).
+- `packs`: los activos. Cada caja dice su categoría y formato y **cuántas** lleva (`cantidad`); `variedades` son las que se pueden elegir para esa caja. Nada desactivado sale.
+
+**Las líneas de una venta** (`lineas`, para `precio_venta`, `vender` y la venta correcta de `pedir_anulacion`): de 1 a 100.
+```
+{ tipo: "caja",   producto_id, formato_id, cantidad, pendiente? }
+{ tipo: "pack",   pack_id, cajas: [ { producto_id, formato_id, pendiente? } ] }    // una entrada por caja del pack
+{ tipo: "regalo", producto_id, formato_id, cantidad }
+```
+- `cantidad`: de 1 a 20 (si no, `CANTIDAD_FUERA_DE_RANGO`). En un pack, tantas `cajas` como lleva (un pack con «High tech 4g × 2» lleva dos entradas de 4g; pueden ser la misma variedad o distintas).
+- **`pendiente: true`** (una caja suelta o una caja de un pack): el cliente la paga hoy pero se la lleva otro día. En una caja suelta, vale para toda la `cantidad`. Con alguna pendiente hace falta **`cliente`** (su nombre, 60 letras como mucho). Un regalo no queda pendiente.
+- Se puede vender **solo regalos** (total 0): sigue haciendo falta la forma de pago (efectivo o tarjeta).
+
+**Precio de complemento** (regla del propietario): son «de complemento» las cajas sueltas cuyo formato (o producto) tiene precio de complemento (hoy, CBDX 2g: 13 €, complemento 10 €).
+- Si en la venta hay **algún pack o alguna caja suelta sin precio de complemento**, todas las de complemento van a precio de complemento (invernadero 4g + 2g + 2g = 18 + 10 + 10).
+- Si no, **las dos más caras van a precio normal** y el resto a complemento (2g = 13; 2g + 2g = 26; 2g × 3 = 36).
+- Los regalos no cuentan. Una caja pendiente cuenta como las demás. En Glovo no se calcula.
+
+**`precio_venta(lineas, forma_pago, importe_glovo?)`** (tablet) → el cálculo, **sin guardar nada**, para ir enseñando el total:
+```
+{ forma_pago, importe_glovo, cliente, total, hay_pendientes,
+  lineas: [ { indice, tipo, producto_id, formato_id, pack_id, cantidad, pendiente, precio, precio_complemento,
+              unidades_complemento, importe, texto, cajas?: [ { producto_id, formato_id, pendiente, texto } ] } ] }
+```
+- `texto` listo para enseñar: «3 × Amnesia (CBDX 2g) — 36,00 € (1 a precio de complemento)», «Pack invernadero — 50,00 €» (con el `texto` de cada caja), «Regalo: 1 × Lemon (CBDX 2g)». `importe` de un regalo: 0.
+- **`forma_pago`**: `"efectivo"`, `"tarjeta"` (en pantalla «Tarjeta/Bizum») o `"glovo"`. **Glovo** necesita `importe_glovo` (mayor que 0): el total es ese importe y las líneas van sin precio (`importe: null`, `texto` sin euros). Con las otras dos, `importe_glovo` va vacío.
+- Errores: `DATOS_NO_VALIDOS` (con `linea`: la posición, desde 1, de la línea que hay que corregir, cuando es de una línea) y `CANTIDAD_FUERA_DE_RANGO` (con `linea`). Mostrar el mensaje tal cual. Algunos: «Ese producto no está a la venta en ese formato.», «El pack «X» lleva 2 cajas: elige la variedad de cada una.», «En el pack «X», cada caja tiene que ser de su categoría y formato.», «Con Glovo, escribe el importe del pedido.».
+
+**`vender(id_cliente, lineas, forma_pago, importe_glovo?, cliente?)`** (tablet, botón «Cobrar») → `{ venta, resumen, ya_guardada }`
+- Guarda la venta con la tienda, la fecha y la hora, quién está en turno, la forma de pago, el total y cada línea con **el precio aplicado** (normal o de complemento) y su importe: si luego cambia el catálogo, la venta guardada no cambia. Las cajas de un pack cuelgan de su línea a 0 €.
+- **Stock de la tienda** (por producto y formato): las cajas vendidas o regaladas (también las de los packs) restan; **las pendientes no restan hasta que se entregan**. No bloquea nunca, aunque quede en negativo.
+- **`id_cliente`** (uuid generado en la pantalla al pulsar «Cobrar»): repetir la misma llamada devuelve la misma venta con `ya_guardada: true`, sin repetirla.
+- `venta`: el objeto de venta (abajo). `resumen`: los totales del día (abajo).
+- Errores: los de `precio_venta`, `DATOS_NO_VALIDOS` (falta `cliente` con cajas pendientes: «Hay cajas pendientes de entregar: escribe el nombre del cliente para apartarlas.»), `SIN_PERSONA`, `SIN_JORNADA`, `NO_AUTORIZADO`.
+
+**Objeto venta**
+```
+{ id, fecha, hora: "12:05", nombre /* quién vendió */, forma_pago, forma_pago_texto: "Tarjeta/Bizum", total, total_texto, cliente,
+  estado: "valida" | "anulada" | "anulacion_pedida", motivo_anulacion, corrige_a,
+  lineas: [ { id, tipo, texto, importe, pendiente, entrega, cajas: [ { id, texto, pendiente, entrega } ] | null } ] }
+```
+- `texto` de cada línea, listo para enseñar, con cómo va la caja si quedó pendiente: «… — pendiente de entregar a Ana», «… — entregada el 15/12» (y la variedad que se dio, si fue otra: «(Lemon)»), «… — pendiente anulada».
+- `estado`: `anulacion_pedida` = la tienda ha pedido anularla y Administración aún no ha decidido. `corrige_a`: si es la venta correcta que guardó Administración al aprobar una anulación, la venta a la que corrige.
+
+**Resumen del día** (`resumen`): `{ ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos }`. Las anuladas no cuentan.
+- **`ventas`**: el nº de ventas que se compara con la Z del TPV: **solo las de efectivo y tarjeta con total mayor que 0** (decisión del propietario, 14/12/2026). **`z`** = efectivo + tarjeta. **Glovo va aparte** (`glovo`, `ventas_glovo`), y las de solo regalos también (`solo_regalos`).
+
+**`mis_ventas(fecha?)`** (tablet, «Mis ventas») → `{ fecha, es_hoy, ventas: [ venta ], resumen }`
+- Las ventas de la tienda ese día (hoy si no se da), **la última primero**, incluidas las anuladas (con su estado). Con el resumen del día.
+- **En las de hoy**, botón **«Anular»** (`anular_venta`). **En las de otros días**, **«Pedir anulación»** (`pedir_anulacion`). Ninguno si ya está anulada o con la anulación pedida.
+
+**`anular_venta(venta_id, motivo)`** (tablet, solo ventas de hoy) → `mis_ventas()` de hoy
+- `motivo`: **al menos 10 letras** (si no, `MOTIVO_OBLIGATORIO` «Explica por qué se anula (10 letras como mínimo).»), 200 caracteres como mucho.
+- La venta no se borra: queda `anulada`, deja de contar en los totales, **vuelve al stock lo que restó** y sus cajas pendientes sin entregar quedan anuladas.
+- Errores: `ESTADO_NO_VALIDO` («Esta venta ya está anulada.», «Esta venta es de otro día: pide la anulación a Administración.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
+
+**`pedir_anulacion(id_cliente, venta_id, motivo, venta_correcta?)`** (tablet, ventas de días anteriores) → `mis_ventas(fecha de esa venta)`
+- `motivo`, como en `anular_venta`. `venta_correcta` (opcional): `{ lineas, forma_pago, importe_glovo?, cliente? }`, como en `vender`; se calcula al pedirlo y se guarda así. Si tiene un error, viene el del cálculo con **`en: "venta_correcta"`**.
+- Una sola petición pendiente por venta. `id_cliente`: repetir la misma llamada no la duplica.
+- Errores: `ESTADO_NO_VALIDO` («Esta venta es de hoy: anúlala desde «Mis ventas».», «Ya se ha pedido anular esta venta: la decide Administración.», ya anulada), `MOTIVO_OBLIGATORIO`, `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `SIN_PERSONA`.
+
+**`pendientes_entregar()`** (tablet, «Pendientes de entregar») → `{ pendientes: [ { pendiente_id, venta_id, fecha, hora, cliente, texto, cantidad, producto_id, formato_id, variedades: [ { producto_id, nombre } ] } ] }`
+- Las cajas pendientes de la tienda (de cualquier día), la más antigua primero. `variedades`: la pedida primero y las demás de su categoría a la venta en ese formato.
+
+**`entregar_pendiente(pendiente_id, producto_id)`** (tablet, botón «Entregada») → `pendientes_entregar()`
+- `producto_id`: la variedad que se da (puede ser otra, de la misma categoría y formato). **Resta del stock ese día** y guarda quién y cuándo; la venta guarda la pedida y la entregada.
+- Errores: `ESTADO_NO_VALIDO` («Esta caja ya está entregada.», venta anulada), `DATOS_NO_VALIDOS` («Elige una variedad de la misma categoría y formato.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
+
+**`solicitudes_ventas_pendientes()`** (panel, Administración) → `{ solicitudes: [ { id, tienda_id, tienda, pedida_en, pedida_por, motivo, venta, venta_correcta } ] }`
+- `venta`: el objeto venta. `venta_correcta`: `null` o `{ forma_pago, forma_pago_texto, total, total_texto, cliente, lineas: [ { texto, cajas } ] }`. La más antigua primero.
+
+**`decidir_anulacion(solicitud_id, aprobar, nota?)`** (panel, Administración) → `solicitudes_ventas_pendientes()`
+- `aprobar: true`: la venta queda anulada y, si había venta correcta, se guarda **con la fecha, la hora y la persona de la original**. **El stock no se toca** (son días pasados). `aprobar: false`: la venta sigue como estaba. `nota`: opcional, 200 caracteres como mucho.
+- Errores: `ESTADO_NO_VALIDO` («Esta petición ya está decidida.»), `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `NO_AUTORIZADO`.
+
+**Lo que no cambia todavía:** el cierre de caja (`cerrar_caja`, §9.14) y «Recibe la bolsa» (`entregar_efectivo`, §9.11) siguen igual. El recuento de cajas y el cierre con los totales de la app llegan en la Tarea 50. El reparto y los envíos aún no suman al stock de la tienda (T-0022).

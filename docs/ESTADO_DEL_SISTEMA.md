@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.85 · **Fecha:** 14/12/2026 · **Estado:**
+**Versión:** 1.86 · **Fecha:** 14/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (81 migraciones; la última, el catálogo de productos, precios y packs, T-0020 · Tarea 48, PR #57; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (82 migraciones; la última, las ventas en la tablet, T-0021 · Tarea 49, PR #58, apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -395,6 +395,7 @@ Las tareas de tipo «él propone, Administración aprueba» (envío a Gipuzkoa/D
 | --- | --- |
 | Stock, consumos, catálogo de productos y variedades | **Google Sheets** (`STOCK OSASUN-CLAUDE`). La app **solo lee**. |
 | Catálogo de venta de las tiendas: categorías, formatos con precio (PVP con IVA), productos y packs (T-0020 · Tarea 48) | **Supabase**. Lo lleva Administración desde el panel. 🧪 Solo en pruebas. |
+| Ventas de las tiendas en la tablet y stock de cada tienda por producto y formato del catálogo (T-0021) | **Supabase**. Operativo; lo fiscal sigue en el TPV. 🧪 Solo en pruebas y apagado por tienda. |
 | Tareas, jornadas, registros, problemas, incidencias y cierres | **Supabase** |
 
 ### Documento `STOCK OSASUN-CLAUDE`
@@ -431,6 +432,17 @@ Las tiendas dejarán las plantillas de ventas de Sheets y apuntarán cada venta 
 - **Registro:** cada cambio, con quién y cuándo; los cambios de precio, con el anterior y el nuevo.
 - **No cambia nada de lo de hoy:** los productos del reparto, de las tiendas (`productos_tienda`) y de la lectura de Sheets siguen saliendo de la hoja.
 - **Revisión del propietario (14/12/2026, PR #57):** las tablas, como `compras` (nadie escribe; Administración puede leerlas). De acuerdo con las reglas concretadas en el PR: un formato no cambia de categoría; no se quita el precio de un formato que toma un producto a la venta; el complemento no va sin precio; a un pack desactivado no se le exigen formatos activos.
+
+### Ventas en la tablet (T-0021 · Tarea 49, decisión del propietario del 14/12/2026)
+Todas las tiendas (propias y franquicias) apuntarán cada venta en la tablet, con el catálogo de arriba. **El TPV sigue cobrando y dando el ticket** (lo fiscal); la tablet es lo operativo (`CONTRATOS.md` §9.27). 🧪 Solo en pruebas.
+- **Ajuste por tienda `ventas_tienda_activa`** (configuración con tienda; `false` en todas). Con `false` esa tienda sigue como hoy. Lo enciende el propietario tienda a tienda.
+- **Venta a venta:** cajas sueltas, packs (con la variedad de cada caja) y regalos; forma de pago efectivo, tarjeta/Bizum o Glovo (con el importe de Glovo como total). Cada línea guarda el precio aplicado: si cambia el catálogo, lo vendido no cambia.
+- **Precio de complemento** (regla del propietario): las cajas sueltas con precio de complemento van a ese precio si hay algún pack o alguna caja sin complemento; si no, las dos más caras a precio normal y el resto a complemento. Los regalos no cuentan; en Glovo no se aplica.
+- **Cajas pendientes de entregar:** se cobran hoy, con el nombre del cliente; restan del stock al entregarlas (puede ser otra variedad de la misma categoría y formato).
+- **Stock de la tienda:** la suma de sus movimientos por producto y formato (venta, regalo, entrega, anulación). No bloquea en 0. El reparto y los envíos aún no suman (T-0022).
+- **Totales del día:** el nº de ventas que se compara con la Z cuenta solo las de efectivo y tarjeta con total mayor que 0; Glovo y las de solo regalos van aparte (decisión del propietario, 14/12/2026). Z = efectivo + tarjeta.
+- **Anular:** las de hoy, la tienda, con un porqué de 10 letras (vuelve el stock); las de días pasados, las pide la tienda (con la venta correcta, si hace falta) y las decide Administración, sin tocar el stock. Nada se borra.
+- **Sigue igual:** el cierre de caja y «Recibe la bolsa». El recuento de cajas y el cierre de caja con los totales de la app son la Tarea 50 (PR aparte).
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.

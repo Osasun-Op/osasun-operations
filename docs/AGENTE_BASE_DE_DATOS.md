@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.86 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.87 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -79,7 +79,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna. La T-0020 · Tarea 48 está fusionada (PR #57; solo en pruebas, producción espera). La siguiente, cuando el propietario diga el próximo paso (la venta en la tablet es la T-0021).
+La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), en un PR aparte, después de fusionar la Tarea 49 (PR #58; solo en pruebas, producción espera). Antes de hacerla, se enseña al propietario cómo queda el recuento. De acuerdo (14/12/2026): se cierra a mano con «Está todo contado», el stock queda fijado al contar y al anular solo vuelven las cajas de ventas hechas después del recuento.
+
+---
+
+## 7.0 T-0021 · TAREA 49 (fusionada en el PR #58; solo en pruebas, producción espera): ventas en la tablet, en pruebas
+
+**Contexto:** encargo T-0021 copiado por el propietario (decisión del 14/12/2026; `ESTADO_DEL_SISTEMA.md` §9, «Ventas en la tablet»). Todas las tiendas apuntarán cada venta en la tablet; el TPV sigue siendo lo fiscal. Dos PR: Tarea 49 (ventas) y Tarea 50 (recuento y cierre de caja). Todo detrás del ajuste por tienda `ventas_tienda_activa` (`false` en todas). No se toca el reparto, los envíos, las peticiones, los atascados, el sin granel, los pedidos de cliente, las muestras, la lectura de la hoja, `servidor_guardar_stock`, el catálogo ni los puntos de las tareas de cierre (T-0022). **Respuestas del propietario antes de empezar:** el nº de ventas que se compara con la Z cuenta solo efectivo y tarjeta con total mayor que 0 (Glovo y solo regalos, aparte); el resto de puntos, para la Tarea 50 (recuento como tarea aparte que se cierra a mano con «Está todo contado»; `cierres_caja` con `tarjeta`, `coincide` y `motivo`; el efectivo esperado sale de la app; las franquicias con ventas activas también cuadran).
+
+1. Migración `20261214180012_ventas_tablet`: ajuste `ventas_tienda_activa` por tienda; tablas `public.ventas`, `venta_lineas` (las cajas de un pack cuelgan de su línea con `padre_id`; las pendientes llevan `entrega`), `movimientos_stock_tienda` y `solicitudes_anulacion_venta` (una pendiente por venta). Sin escritura directa; solo Administración las lee.
+2. `motor.calcular_venta` (validación, precio de complemento y textos; sin guardar) lo usan `precio_venta`, `vender` y `pedir_anulacion`. `motor.guardar_venta` guarda la venta y sus líneas y, si toca, los movimientos de stock. `motor.turno_venta`: la jornada y quién está en turno.
+3. Funciones de la tienda (`persona_actual('tienda')` y `motor.centro_ventas`): `catalogo_venta`, `precio_venta`, `vender` (reintento por `id_cliente`), `mis_ventas`, `pendientes_entregar`, `entregar_pendiente`, `anular_venta` y `pedir_anulacion`. De Administración: `solicitudes_ventas_pendientes` y `decidir_anulacion` (aprobar guarda la venta correcta con la fecha y la persona de la original y no toca el stock).
+4. `motor.tienda_hoy_de`: solo la clave `ventas_activas` (comprobado con `scripts/comparar_funciones.py`).
+5. Registro: `venta`, `venta_anulada`, `pendiente_entregada`, `anulacion_pedida` y `anulacion_decidida`.
+6. Prueba 53 nueva (74 comprobaciones). Las demás, sin cambios (la 17 sigue fallando por la fecha, como en `main`).
+
+**Revisión del propietario (14/12/2026, PR #58):** las cinco dudas, bien como están: se pueden regalar productos a la venta; la venta correcta puede llevar cajas pendientes; vender, anular o entregar pide alguien en turno; el stock empieza en 0 y puede quedar en negativo hasta el primer recuento; una pendiente se entrega cualquier día y resta ese día. Para la Tarea 50, de acuerdo con lo propuesto: el recuento se cierra a mano con «Está todo contado», el stock queda fijado en el momento de contar y al anular solo vuelven las cajas de ventas hechas después del recuento.
+
+**Entrega:** PR **«T-0021 · Tarea 49 — Ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones»** (#58). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1125,3 +1142,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.84 | 09/12/2026 | T-0018 · Tarea 46 (recordatorios en «Salida del reparto»: Nacex del viernes y atascados por recoger), fusionada en el PR #53. |
 | 1.85 | 12/12/2026 | T-0019 · Tarea 47 (tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45), fusionada en el PR #54. |
 | 1.86 | 14/12/2026 | T-0020 · Tarea 48 (catálogo de productos, precios y packs), fusionada en el PR #57. |
+| 1.87 | 14/12/2026 | T-0021 · Tarea 49 (ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones), fusionada en el PR #58. |
