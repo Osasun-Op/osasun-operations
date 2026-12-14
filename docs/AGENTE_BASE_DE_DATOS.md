@@ -79,7 +79,7 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), en un PR aparte, después de fusionar la Tarea 49 (PR #58; solo en pruebas, producción espera). Antes de hacerla, se enseña en su PR cómo queda el recuento (lo que pidió el propietario: se cierra a mano, con «Está todo contado»).
+La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), en un PR aparte, después de fusionar la Tarea 49 (PR #58; solo en pruebas, producción espera). Antes de hacerla, se enseña al propietario cómo queda el recuento. De acuerdo (14/12/2026): se cierra a mano con «Está todo contado», el stock queda fijado al contar y al anular solo vuelven las cajas de ventas hechas después del recuento.
 
 ---
 
@@ -93,6 +93,8 @@ La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la 
 4. `motor.tienda_hoy_de`: solo la clave `ventas_activas` (comprobado con `scripts/comparar_funciones.py`).
 5. Registro: `venta`, `venta_anulada`, `pendiente_entregada`, `anulacion_pedida` y `anulacion_decidida`.
 6. Prueba 53 nueva (74 comprobaciones). Las demás, sin cambios (la 17 sigue fallando por la fecha, como en `main`).
+
+**Revisión del propietario (14/12/2026, PR #58):** las cinco dudas, bien como están: se pueden regalar productos a la venta; la venta correcta puede llevar cajas pendientes; vender, anular o entregar pide alguien en turno; el stock empieza en 0 y puede quedar en negativo hasta el primer recuento; una pendiente se entrega cualquier día y resta ese día. Para la Tarea 50, de acuerdo con lo propuesto: el recuento se cierra a mano con «Está todo contado», el stock queda fijado en el momento de contar y al anular solo vuelven las cajas de ventas hechas después del recuento.
 
 **Entrega:** PR **«T-0021 · Tarea 49 — Ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones»** (#58). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
