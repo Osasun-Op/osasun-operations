@@ -1,6 +1,14 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.38 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.39 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.39 (T-0021 · Tarea 50) — para Lovable (agente de tienda): el recuento de cajas y el cierre de caja con los totales de la app.** 🧪 = solo en pruebas. Solo en las tiendas con **`tienda_hoy().ventas_activas: true`**; con `false` todo sigue exactamente igual (sin recuento, `cerrar_caja` y el punto de siempre). Se añaden cuatro funciones (§9.28).
+> 1. **Tarea nueva «Recuento de cajas»** (`tipo: "recuento_cajas"`, `clave: "recuento_cajas"`): en el último turno, **30 minutos antes de cerrar**. Trae **`recuento: { estado, a_recontar }`** (`estado`: `contar`, `recontar`, `contado` o `cerrado`). Al abrirla, **`recuento_cajas(tarea_id)`** da las líneas que hay que contar, **por categoría**, **sin ninguna cifra de la app** (a ciegas): un hueco por línea para escribir cuántas cajas hay.
+> 2. **Contar:** **`contar_cajas(id_cliente, tarea_id, conteo)`** con **todas** las líneas (`[{ producto_id, formato_id, cajas }]`). Devuelve lo mismo que `recuento_cajas`: si alguna no coincide, `estado: "recontar"` y **solo esas líneas** («Vuelve a contar estas:»); se vuelven a mandar solo esas, y lo de la segunda vuelta queda como bueno. Después, `estado: "contado"`: botón **«Está todo contado»** (con una pregunta de confirmación) → **`terminar_recuento(tarea_id)`**, que devuelve `tienda_hoy()`. No se puede cerrar con líneas sin contar: si una caja no aparece, se cuenta **0**.
+> 3. **Cierre de caja** (el punto de «Cierre del día» en las propias y el de «Cierre de caja» en las franquicias): el punto dice **«Cierre de caja: ¿coincide con la Z?»**, trae **`pide: "cuadrar_caja"`** y **`caja: { totales: { ventas, efectivo, tarjeta, z, glovo, … }, espera_recuento }`**. Enseñar los totales de la app y dos botones: **«Sí, coincide»** y **«No coincide»** (con un porqué de 10 letras como mínimo) → **`cuadrar_caja(elemento_id, coincide, motivo?)`**. Mientras el recuento no esté cerrado: **`RECUENTO_PENDIENTE`** «Haz primero el recuento de cajas.» (con `tarea_id` del recuento).
+> 4. **«Recibe la bolsa»** no cambia en pantalla: el efectivo esperado ya sale de las ventas en efectivo de la app.
+> 5. **Errores nuevos para la tienda:** `RECUENTO_PENDIENTE` (arriba). Los demás, los de siempre (`DATOS_NO_VALIDOS` con `faltan` si faltan líneas, `ESTADO_NO_VALIDO`, `MOTIVO_OBLIGATORIO`, `TODAVIA_NO`, `SIN_PERSONA`, `NO_ENCONTRADO`, `NO_AUTORIZADO`). Mostrar el mensaje tal cual.
+> 6. **Panel (agente del panel), «Tiendas → Cierres de caja»:** `cierres_caja()` (§9.17) trae además, en cada cierre, **`tarjeta`**, **`coincide`** y **`motivo`**. Añadir una columna **«¿Coincide?»**: «Sí», «No» con el motivo debajo, o nada si es `null` (cierre apuntado a mano). Lo demás no cambia.
 
 > **Cambios en 1.38 (T-0021 · Tarea 49) — para Lovable (agente de tienda y agente del panel): las ventas en la tablet.** 🧪 = solo en pruebas. Solo se añaden diez funciones y una clave en `tienda_hoy()` (§9.27); lo de ahora sigue funcionando. **Todo va detrás del ajuste por tienda `ventas_tienda_activa`** (de momento, `false` en todas): con `false` la tienda sigue exactamente igual.
 > 1. **`tienda_hoy().ventas_activas`** (`true`/`false`): si es `true`, **la tablet enseña «Nueva venta», «Mis ventas» y «Pendientes de entregar»**; si es `false`, nada de esto (las funciones nuevas devuelven `NO_AUTORIZADO` «Las ventas en la tablet todavía no están activadas en esta tienda.»).
@@ -366,6 +374,7 @@ Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
 | `crear_pedido_tienda` | BD | ✔ | — | 🧪 Tarea 30c |
 | `catalogo_venta` · `precio_venta` · `vender` · `mis_ventas` · `anular_venta` · `pedir_anulacion` · `pendientes_entregar` · `entregar_pendiente` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 49 (§9.27) |
 | `solicitudes_ventas_pendientes` · `decidir_anulacion` | BD | — | ✔ | 🧪 T-0021 · Tarea 49 (§9.27) |
+| `recuento_cajas` · `contar_cajas` · `terminar_recuento` · `cuadrar_caja` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 50 (§9.28) |
 | Todas las del almacén y las de Administración de arriba | — | — (`NO_AUTORIZADO`) | — | 🧪 Tarea 27 |
 
 ## 3. Operario
@@ -1071,6 +1080,7 @@ Todo lo de la tableta para hoy, de una vez. Si la jornada de hoy no existe, la c
 - **Tarea 30c:** `pedidos` (§9.22).
 - **Tarea 31:** `atascados`, `ofertas_atascados`, `atascados_pedidos` y `promociones` (§9.23).
 - **T-0021 · Tarea 49:** `ventas_activas` (`true`/`false`): si la tienda apunta las ventas en la tablet (§9.27).
+- **T-0021 · Tarea 50:** con `ventas_activas: true`, `tareas` trae la tarea «Recuento de cajas» (`tipo: "recuento_cajas"`) y el punto del cierre de caja se cuadra con la Z (§9.28).
 
 ### 9.2 Objeto tarea de la tienda 🧪
 ```json
@@ -1232,7 +1242,7 @@ En el «Cierre del día», el punto «Cierre de caja en la app: Z, nº de ventas
 - `z`, `efectivo` y `glovo` en euros (dos decimales como máximo; Glovo 0 si no hay); `ventas`, el número de ventas (entero).
 - Se guarda por tienda y día; **el efectivo es la X de la bolsa del día siguiente** (§9.11). Se puede corregir (volver a llamar) mientras el «Cierre del día» siga abierto. El punto queda hecho, con sus datos en `datos`.
 - **Salida:** `tienda_hoy()` actualizado. **Errores:** `NO_ENCONTRADO`, `TODAVIA_NO`, `SIN_PERSONA`, `ESTADO_NO_VALIDO`, `DATOS_NO_VALIDOS`.
-- **Cierre corto de las franquicias** (Tarea 30b 🧪, Donosti y Rentería): tarea **«Cierre de caja»** (`clave: "cierre_caja"`) 10 minutos antes de cerrar (20:20 entre semana; 13:20 el sábado, que no abren por la tarde), con un solo punto «Cierre de caja en la app: Z y nº de ventas», `pide: "cierre_caja_corto"`. Un toque da `FALTAN_DATOS` con `pide: "cierre_caja_corto"`. Se apunta con **`cerrar_caja({ elemento_id, z, ventas })`**: sin efectivo ni Glovo (si llegan, no se guardan). En `cierres_caja()` salen con `efectivo` y `glovo` a `null`. Las propias (Durango incluida) siguen pidiendo los cuatro.
+- **Cierre corto de las franquicias** (Tarea 30b 🧪, Donosti y Rentería): tarea **«Cierre de caja»** (`clave: "cierre_caja"`) 10 minutos antes de cerrar (20:20 entre semana; 13:20 el sábado, que no abren por la tarde), con un solo punto «Cierre de caja en la app: Z y nº de ventas», `pide: "cierre_caja_corto"`. Un toque da `FALTAN_DATOS` con `pide: "cierre_caja_corto"`. Se apunta con **`cerrar_caja({ elemento_id, z, ventas })`**: sin efectivo ni Glovo (si llegan, no se guardan). En `cierres_caja()` salen con `efectivo` y `glovo` a `null` (con ventas en la tablet, los de la app: §9.28). Las propias (Durango incluida) siguen pidiendo los cuatro.
 
 ### 9.15 Muestras y material: `productos_tienda()` · `revisar_muestras(tarea_id, muestras?)` · `pedir_material(id_cliente, texto)` 🧪 (Tarea 28)
 - **«Revisa las muestras»** (`tipo: "muestras"`): jueves por la mañana (en Bilbao alterna por semanas, como las demás semanales); también en Donosti y Rentería. Comprobar que están en buen estado y elegir qué hay que traer nuevo.
@@ -1254,7 +1264,8 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
 - Nada cambia en las bolsas ni en la salida: en las bolsas salen como cualquier petición especial («Además, mete:»).
 
 ### 9.17 Administración: `cierres_caja` · `incidencias_tiendas` · `cerrar_incidencia_tienda` · `descartar_peticion_tienda` 🧪 (Tarea 28)
-- **`cierres_caja(desde?, hasta?, tienda_id?)`:** `{ cierres: [{ fecha, tienda_id, tienda, z, ventas, efectivo, glovo, por, guardado_en }] }`, los más nuevos primero (por defecto, la última semana). Lectura preparada para el panel (Tarea 30).
+- **`cierres_caja(desde?, hasta?, tienda_id?)`:** `{ cierres: [{ fecha, tienda_id, tienda, z, ventas, efectivo, glovo, por, guardado_en, tarjeta, coincide, motivo }] }`, los más nuevos primero (por defecto, la última semana). Lectura preparada para el panel (Tarea 30).
+  - **`tarjeta`, `coincide` y `motivo`** (T-0021 · Tarea 50 🧪): en las tiendas con ventas en la tablet, la tarjeta de la app, si la tienda dijo que coincidía con la Z y, si no, por qué (§9.28). En los cierres apuntados a mano, `null`.
   - **`totales`** (Tarea 33): `[{ fecha, propias: { z, ventas, efectivo, glovo, cierres, faltan }, franquicias: { z, ventas, cierres, faltan } }]`, un día por elemento y los más nuevos primero.
     - **Qué días salen:** los días en que abría alguna tienda o hay algún cierre.
     - **`faltan`:** `[{ tienda_id, tienda }]`, las tiendas de ese grupo que abrían ese día (con su horario y sin día cerrado) y no tienen cierre. Hoy, solo las que ya han pasado una hora de su hora de cierre (Tarea 40 🧪; antes, su hora de cierre). Enseñar «Falta [tienda]».
@@ -1530,4 +1541,49 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - `aprobar: true`: la venta queda anulada y, si había venta correcta, se guarda **con la fecha, la hora y la persona de la original**. **El stock no se toca** (son días pasados). `aprobar: false`: la venta sigue como estaba. `nota`: opcional, 200 caracteres como mucho.
 - Errores: `ESTADO_NO_VALIDO` («Esta petición ya está decidida.»), `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `NO_AUTORIZADO`.
 
-**Lo que no cambia todavía:** el cierre de caja (`cerrar_caja`, §9.14) y «Recibe la bolsa» (`entregar_efectivo`, §9.11) siguen igual. El recuento de cajas y el cierre con los totales de la app llegan en la Tarea 50. El reparto y los envíos aún no suman al stock de la tienda (T-0022).
+**Desde la Tarea 50 (§9.28):** con ventas en la tablet, el cierre de caja se cuadra con la Z (`cuadrar_caja`) y hay recuento de cajas. **Al anular una venta de hoy, solo vuelven al stock las cajas movidas después de contar esa línea en el último recuento** (lo de antes ya está en lo contado). El reparto y los envíos aún no suman al stock de la tienda (T-0022).
+
+### 9.28 Recuento de cajas y cierre de caja con la app: `recuento_cajas` · `contar_cajas` · `terminar_recuento` · `cuadrar_caja` 🧪 (T-0021 · Tarea 50)
+Solo en las tiendas con `ventas_tienda_activa` (`tienda_hoy().ventas_activas: true`; propias y franquicias). Con `false`, ninguna de estas funciones sirve (`NO_AUTORIZADO` «Las ventas en la tablet todavía no están activadas en esta tienda.»), no sale el recuento y el cierre de caja sigue con `cerrar_caja` (§9.14). Decisiones del propietario del 14/12/2026.
+
+**Tarea «Recuento de cajas»** (`clave: "recuento_cajas"`, `tipo: "recuento_cajas"`, sin puntos): en el último turno del día, **30 minutos antes de cerrar** (lunes a sábado, si ese día abre). Se puede seguir vendiendo mientras se cuenta. Si no se hace, a la hora de siempre queda como no hecha (`no_hecha`) y **no pasa al día siguiente**; en las propias cuenta para las «Explica…» como las demás (§9.26). Trae:
+```
+recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /* cuántas hay que volver a contar */ }
+```
+
+**`recuento_cajas(tarea_id)`** (tablet, al abrir la tarea) → el recuento, **sin cifras de la app**:
+```
+{ tarea_id, estado, vuelta: 1 | 2 | null, lineas /* cuántas */, contadas,
+  categorias: [ { categoria, lineas: [ { producto_id, formato_id, producto, formato, texto: "Amnesia 2g" } ] } ] }
+```
+- **Qué sale** (`estado: "contar"`, `vuelta: 1`): los productos **activos** («a la venta» o «solo regalo») con **stock distinto de 0** en esa tienda, también en negativo (un error al apuntar). Un producto con stock 0 no sale; los desactivados, tampoco. Por categoría, en el orden del catálogo.
+- `estado: "recontar"` (`vuelta: 2`): solo las líneas que hay que volver a contar. `contado` o `cerrado`: sin líneas.
+
+**`contar_cajas(id_cliente, tarea_id, conteo)`** (tablet) → lo mismo que `recuento_cajas`, con `ya_guardado`
+- `conteo`: `[ { producto_id, formato_id, cajas } ]`, `cajas` entero de 0 a 9999, sin repetir líneas. Se cuenta **todo de una vez**.
+- **Primera vuelta:** todas las líneas de `recuento_cajas` (puede llevar alguna más de un producto activo que no salía, por ejemplo cajas de algo que estaba a 0). Si falta alguna: `DATOS_NO_VALIDOS` «Faltan por contar: …» con **`faltan`** (las líneas, como en `categorias`). Las que coinciden con la app quedan fijadas; si alguna no coincide, vuelve `estado: "recontar"` con **solo esas**, sin decir la cifra.
+- **Segunda vuelta:** solo esas líneas, todas (si no, `DATOS_NO_VALIDOS`). Lo que se cuenta ahora queda como bueno: **el stock de esa línea pasa a ser lo contado en ese momento** y la diferencia se guarda (va al correo). Las ventas de después siguen restando. Vuelve `estado: "contado"`.
+- Repetir la llamada con el mismo `id_cliente` devuelve lo mismo sin guardar otra vez (`ya_guardado: true`).
+- Errores: `TODAVIA_NO` (antes de su hora), `ESTADO_NO_VALIDO` («Ya está todo contado: pulsa «Está todo contado».», la tarea ya cerrada o pasada la hora), `DATOS_NO_VALIDOS`, `SIN_PERSONA`, `NO_ENCONTRADO`.
+
+**`terminar_recuento(tarea_id)`** (tablet, botón **«Está todo contado»**, con una pregunta de confirmación) → `tienda_hoy()`
+- Cierra el recuento y la tarea queda hecha. Si no hay nada que contar (`lineas: 0`), se puede pulsar directamente.
+- Errores: `ESTADO_NO_VALIDO` («Primero cuenta todas las cajas.», «Vuelve a contar primero las que no coinciden.»), `TODAVIA_NO`, `SIN_PERSONA`, `NO_ENCONTRADO`.
+
+**Cierre de caja con los totales de la app.** El punto del cierre de caja (en «Cierre del día» de las propias y en «Cierre de caja» de las franquicias) trae:
+```
+{ id, texto: "Cierre de caja: ¿coincide con la Z?", pide: "cuadrar_caja", …,
+  caja: { totales: { ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos }, espera_recuento: true | false } }
+```
+- `totales`: los de la app (§9.27, «Resumen del día»): `ventas` = nº de ventas de efectivo y tarjeta con total mayor que 0; `z` = efectivo + tarjeta. `espera_recuento: true` → el recuento de hoy no está cerrado: enseñar «Haz primero el recuento de cajas.».
+- Un toque (`marcar_punto`) da `FALTAN_DATOS` con `pide: "cuadrar_caja"`; `cerrar_caja` da `ESTADO_NO_VALIDO` con `pide: "cuadrar_caja"`.
+
+**`cuadrar_caja(elemento_id, coincide, motivo?)`** (tablet) → `tienda_hoy()`
+- `coincide: true` («Sí, coincide») o `false` («No coincide», con **`motivo` de 10 letras como mínimo**, 200 caracteres como mucho).
+- Guarda en `cierres_caja` los totales de la app en ese momento (`z`, `ventas`, `efectivo`, `tarjeta`, `glovo`), `coincide` y `motivo`; la Z real del TPV no se apunta. El punto queda hecho con todo en `datos`. Se puede corregir (volver a llamar) mientras la tarea siga abierta.
+- **El efectivo que espera «Recibe la bolsa» al día siguiente** (§9.11) es el efectivo de las ventas de la app.
+- Errores: **`RECUENTO_PENDIENTE`** («Haz primero el recuento de cajas.», con `tarea_id` del recuento), `DATOS_NO_VALIDOS` («Di si el cierre de caja coincide con la Z.»), `MOTIVO_OBLIGATORIO`, `TODAVIA_NO`, `SIN_PERSONA`, `ESTADO_NO_VALIDO`, `NO_ENCONTRADO`.
+
+**Correo de las tiendas (21:45, `ESTADO_DEL_SISTEMA.md` E2-8):** un apartado más, «VENTAS EN LA TABLET · recuento de cajas y cierre de caja», solo si ese día abre alguna tienda con ventas activas: por tienda, el recuento («sin hacer», «sin diferencias (N líneas)» o las diferencias, línea a línea, con lo contado y lo que decía la app) y el cierre de caja («coincide con la Z», «NO coincide con la Z … : «motivo»» o «sin hacer»).
+
+**Administración** puede leer las tablas `recuentos_tienda` y `recuento_tienda_lineas`; `cierres_caja` lleva además `tarjeta`, `coincide` y `motivo` (null en los cierres apuntados a mano), y **`cierres_caja()` (§9.17) los trae** en cada cierre (respuesta del propietario a la duda 2 del PR #59). En las franquicias con ventas activas, `efectivo` y `glovo` ya no van vacíos: son los de la app.
