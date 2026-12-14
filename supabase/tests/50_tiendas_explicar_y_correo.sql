@@ -17,6 +17,9 @@ insert into public.configuracion (clave, centro_id, valor) values ('operario_por
 on conflict (clave, centro_id) do update set valor = excluded.valor;
 insert into public.configuracion (clave, centro_id, valor) values ('correo_administracion', null, '"administracion@osasun.invalid"')
 on conflict (clave, centro_id) do update set valor = excluded.valor;
+-- «Explica…» activa, aunque esté en pausa (prueba 51).
+insert into public.configuracion (clave, centro_id, valor) values ('explica_tiendas_activa', null, 'true')
+on conflict (clave, centro_id) do update set valor = excluded.valor;
 
 create temp table _r (n serial, prueba text, ok boolean, detalle text) on commit drop;
 grant all on _r to authenticated, anon;
@@ -178,6 +181,11 @@ begin
   perform pg_temp.comprobar('El correo sale por el mecanismo de siempre (servidor_correo_reclamar), con su asunto',
     (r -> 'enviar')::boolean and r ->> 'destino' = 'administracion@osasun.invalid'
     and r ->> 'asunto' like 'Tiendas · miércoles 03/02 · 5 sin hacer o con retraso · %', r::text);
+  -- Arreglo (13/12): apuntar el resultado del envío, con la fecha como ref.
+  r := public.servidor_correo_respuesta('tiendas_diario', '2027-02-03', 'enviado', 'resend:prueba');
+  perform pg_temp.comprobar('El resultado del envío se apunta (la ref es la fecha): el correo queda enviado',
+    (r ->> 'ok')::boolean and r ->> 'estado' = 'enviado'
+    and (select estado from motor.correos where tipo = 'tiendas_diario' and ref = '2027-02-03') = 'enviado', r::text);
 end;
 $$;
 

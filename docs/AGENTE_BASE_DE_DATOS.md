@@ -96,7 +96,9 @@ Ninguna. La T-0019 · Tarea 47 está fusionada (PR #54; solo en pruebas, producc
 
 **Revisión del propietario (12/12/2026):** de acuerdo con sacar el turno de su hora en las tareas sin turno propio y con reusar `MOTIVO_OBLIGATORIO`; la marca «N sin hacer» de 21:30 a 21:45 se deja así; la prueba 17 no se toca. El proceso sigue activo en pruebas, pero si la pantalla de tienda de «Explica…» no está el domingo 13/12 por la noche, se para solo la creación de las «Explica…» (los casos y el correo siguen) y se avisa al propietario.
 
-**Entrega:** PR **«T-0019 · Tarea 47 — Tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45»** (#54). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
+**Entrega:** PR **«T-0019 · Tarea 47 — Tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45»** (#54).
+
+**Después (13/12, PR #55):** (1) la pantalla de «Explica…» no estaba el domingo 13/12 por la noche (Lovable sin cambios desde el 24/11): migración `20261213203012_pausa_explica_tiendas` (ajuste `explica_tiendas_activa` = false; reactivar con el ajuste a true), aplicada en pruebas el 13/12 con el «sí» del propietario; prueba 51. (2) **Fallo encontrado:** el correo del 12/12 se quedó en «enviando» porque `servidor_correo_respuesta` hacía `ref::bigint` para todo lo que no es cierre ni incidencia, y la ref de `tiendas_diario` es la fecha. Arreglo: `20261213213012_correo_tiendas_respuesta`; la prueba 50 comprueba ahora la respuesta del envío. Aplicado en pruebas el 13/12 con el «sí» del propietario; el correo del 12/12, que le llegó, se marcó como enviado. Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
