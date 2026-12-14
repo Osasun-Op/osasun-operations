@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.36 · **Fecha:** 12/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.37 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.37 (T-0020 · Tarea 48) — para Lovable (agente del panel): el catálogo de productos, precios y packs.** 🧪 = solo en pruebas. Solo se añaden cinco funciones de Administración (§4.6); nada de lo que hay cambia (`catalogo` del reparto, §3.13, y `productos_tienda`, §9, siguen igual, con los productos de la hoja). **El panel las usará** para la pantalla nueva «Catálogo» (categorías con sus formatos y precios, productos y packs; activar y desactivar, sin borrar). Las tiendas todavía no lo ven: la venta en la tablet es la T-0021.
+> 1. **`catalogo_productos()`** → el catálogo entero, incluido lo desactivado, con los precios que valen ya calculados.
+> 2. **`guardar_categoria`**, **`guardar_formato`**, **`guardar_producto`** y **`guardar_pack`**: sin `id` crean; con `id` cambian. Devuelven el catálogo entero actualizado (el mismo objeto que `catalogo_productos()`), para repintar la pantalla sin otra llamada.
+> 3. **Errores:** `DATOS_NO_VALIDOS`, `ESTADO_NO_VALIDO` (desactivar algo que se usa: trae `usado_por`), `CANTIDAD_FUERA_DE_RANGO`, `NO_ENCONTRADO`, `NO_AUTORIZADO`. Mostrar el mensaje tal cual.
 
 > **Cambios en 1.36 (T-0019 · Tarea 47) — para Lovable (agente de tienda): la tarea «Explica…».** 🧪 = solo en pruebas. Solo se añaden un tipo de tarea, una función y un mensaje (§9.26); lo de ahora sigue funcionando.
 > 1. **`tienda_hoy().tareas`** puede traer una tarea con **`tipo: "explicar"`** («Explica por qué están las siguientes tareas sin hacer.»), con **`para`** (`{ persona_tienda_id, nombre }`: solo esa persona la contesta) y **`lineas`** (`[{ caso_id, texto, respuesta }]`: una por caso, el más antiguo primero; `texto`, ya montado para enseñarlo tal cual). Sale al empezar su turno quien tiene casos sin contestar, y se contesta cuando la Apertura de ese turno está hecha (`se_puede_marcar`).
@@ -332,6 +337,7 @@
 | `crear_tarea_admin` · `cancelar_tarea` · `estado_actual` | BD | — | ✔ | ✅ Tarea 4 (🧪 Tarea 29: conflictos, §4.1) |
 | `historico_dia` · `historico_dias` | BD | — | ✔ | ✅ Tarea 13 |
 | `cierre` · `cierres_recientes` | BD | — | ✔ | ✅ Tarea 4 |
+| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6) |
 | `generar_jornada` · `generar_cierre` · `enviar_correo` | Internas | — | — | ✅ |
 
 Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
@@ -824,6 +830,53 @@ Pantalla **Histórico** de Administración (`ESTADO_DEL_SISTEMA.md` §8): con un
   - Un día sin jornada devuelve todo vacío (`null` y listas vacías), sin error.
 - **`historico_dias(desde, hasta)`** → `{ dias: [{ fecha, reparto, envio, pedidos_cliente, cierres, tareas_hechas }] }`: solo los días con algo (reparto, envío, pedidos, cierres o tareas hechas), para marcarlos en el calendario. Como mucho un año.
 - **Errores:** `NO_AUTORIZADO` (el operario no lo usa), `DATOS_NO_VALIDOS` (sin fecha; periodo al revés o de más de un año).
+
+### 4.6 Catálogo de productos, precios y packs 🧪 (T-0020 · Tarea 48)
+Pantalla **«Catálogo»** del panel de Administración (la hará el agente del panel). El catálogo vive en la base de datos: **categorías** (Exterior, Invernadero…), sus **formatos** con precio («4g», «10g», «unidad»…), los **productos** (variedades) de cada categoría y los **packs**. Se activa y se desactiva; **nada se borra** (no hay funciones de borrar). Todo es **solo Administración**: una tienda o el operario reciben `NO_AUTORIZADO`.
+
+**Reglas comunes**
+- **Precios:** en euros con IVA (PVP), con dos decimales como mucho, nunca negativos. Van como número (`18`, `13.5`); `null` = sin precio.
+- **Nombres:** obligatorios. Se guardan como se escriben, sin los espacios de los extremos. Se comparan **sin mayúsculas y sin ningún espacio**: «4g» y «4 G» son el mismo, «High tech» y «hightech» también. Repetido → `DATOS_NO_VALIDOS` «Ya hay una categoría / un formato / un producto / un pack con ese nombre.» Los formatos no se repiten **dentro de su categoría**; categorías, productos y packs, en todo el catálogo.
+- **`orden`:** opcional. Al crear sin `orden`, va al final (de 10 en 10). Al cambiar sin `orden`, se queda el que tenía.
+- **Cada cambio queda en el registro** (quién y cuándo). Los cambios de precio guardan el precio anterior y el nuevo.
+
+**`catalogo_productos()`** → (también lo devuelven las cuatro `guardar_*`)
+```
+{ categorias: [ { id, nombre, orden, activa,
+    formatos: [ { id, nombre, precio, precio_complemento, orden, activo } ],
+    productos: [ { id, nombre, estado, orden,
+      formatos: [ { formato_id, nombre, precio_propio, precio_complemento_propio, precio, precio_complemento, activo } ] } ] } ],
+  packs: [ { id, nombre, precio, orden, activo,
+    cajas: [ { formato_id, categoria, formato, cantidad } ] } ] }
+```
+- Todo, incluido lo desactivado, en su `orden` (y por nombre a igual orden). Los formatos de cada producto, en el orden de los formatos de su categoría.
+- En los formatos de un producto, **`precio` y `precio_complemento` son los que valen**: el propio si lo tiene (`precio_propio`, `precio_complemento_propio`) y, si no, el del formato de la categoría. Cada uno por separado: un producto puede tener precio propio y el complemento de la categoría. `activo: false` = el formato se quitó del producto (sigue ahí con sus precios propios, por si vuelve).
+- `estado` del producto: `"venta"` (a la venta), `"regalo"` (solo regalo) o `"desactivado"`.
+- Las cajas de un pack llevan la categoría y el formato, **nunca la variedad**: la elige la tienda al vender.
+
+**`guardar_categoria(id?, nombre, orden?, activa?)`**
+- `activa` sin dar: `true` al crear; al cambiar, la que tenía.
+- **No se desactiva** si tiene productos a la venta o la usa un pack activo: `ESTADO_NO_VALIDO` «No se puede desactivar la categoría «Vapers»: la usa el pack «2 vapers».» (con « y N más» si hay más). La respuesta trae `usado_por` con todos (`["el producto «…»", "el pack «…»"]`).
+
+**`guardar_formato(id?, categoria_id, nombre, precio?, precio_complemento?, orden?, activo?)`**
+- Guarda los precios **tal como llegan** (`null` = sin precio): al cambiar, mandar siempre los dos.
+- El complemento no puede ser mayor que el precio ni ir sin precio. Un formato **no cambia de categoría** (se crea uno nuevo en la otra).
+- **No se desactiva** si lo usa un producto a la venta o un pack activo (mismo error que arriba: «… el formato «4g»: lo usa el pack «Pack invernadero» y 2 más.»).
+- **No se le quita el precio** si un producto a la venta lo toma de aquí (sin precio propio): «No se puede quitar el precio: «X» está a la venta y no tiene precio propio en 10g. Pon precio a «X» o márcalo como Solo regalo.»
+
+**`guardar_producto(id?, categoria_id, nombre, estado, formatos, orden?)`**
+- `formatos`: `[{ formato_id, precio?, precio_complemento? }]`; `precio` o `precio_complemento` sin dar o `null` = el de la categoría. **La lista sustituye a la anterior**: el formato que no viene se desactiva (no se borra) y, si vuelve, se reactiva. Sin lista = lista vacía.
+- Solo formatos **de su categoría**: «El formato «4g» no es de Prueba: un producto solo lleva formatos de su categoría.» El mismo formato dos veces, error.
+- **A la venta** necesita al menos un formato, precio en todos (propio o de la categoría), formatos activos y la categoría activa: «Pon precio a «X» en 10g o márcalo como Solo regalo.» / «Elige al menos un formato con precio para «X» o márcalo como Solo regalo.» **Solo regalo** y **desactivado** pueden ir sin precio.
+
+**`guardar_pack(id?, nombre, precio, cajas, orden?, activo?)`**
+- `cajas`: `[{ formato_id, cantidad }]`, en el orden en que se enseñan. **La lista sustituye a la anterior.** Al menos una caja; `cantidad` de 1 a 10 (si no, `CANTIDAD_FUERA_DE_RANGO` «La cantidad de cada caja va de 1 a 10.»); el mismo formato dos veces, error («… está dos veces: pon una sola caja con la cantidad.»).
+- `precio` mayor que 0. Un pack activo solo lleva formatos activos de categorías activas.
+- `activo` sin dar: `true` al crear; al cambiar, el que tenía.
+
+**Errores:** los de arriba, `NO_ENCONTRADO` (el `id`, la categoría o un formato no existen) y `NO_AUTORIZADO`.
+
+**Precarga (en pruebas):** Exterior (3g 10 € · 10g 25 €), Invernadero (4g 18 € · 10g 37 €), High tech (4g 22 € · 10g 47 €), CBDX (2g 13 €, complemento 10 € · 4g 26 € · 10g 57 €), Aceites y cremas (unidad, sin precio), Vapers (unidad 40 €), Otros (unidad, sin precio); packs: Pack invernadero (Invernadero 4g + 10g, 50 €), Pack high tech (High tech 4g + 10g, 65 €), Pack CBDX (CBDX 4g + 10g, 80 €), Pack mixto (1 Invernadero 4g + 2 High tech 4g, 50 €), Pack mixto CBDX (Invernadero 4g + High tech 4g + CBDX 4g, 54 €), 2 vapers (2 Vapers unidad, 59 €). Sin productos: los da de alta Administración.
 
 ## 5. Internas (no las llaman las pantallas)
 

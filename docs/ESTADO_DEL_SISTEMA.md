@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.84 · **Fecha:** 14/12/2026 · **Estado:**
+**Versión:** 1.85 · **Fecha:** 14/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (80 migraciones; la última, el arreglo del correo diario de tiendas, T-0019, PR #55; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (81 migraciones; la última, el catálogo de productos, precios y packs, T-0020 · Tarea 48, PR #57; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -394,6 +394,7 @@ Las tareas de tipo «él propone, Administración aprueba» (envío a Gipuzkoa/D
 | Dato | Manda |
 | --- | --- |
 | Stock, consumos, catálogo de productos y variedades | **Google Sheets** (`STOCK OSASUN-CLAUDE`). La app **solo lee**. |
+| Catálogo de venta de las tiendas: categorías, formatos con precio (PVP con IVA), productos y packs (T-0020 · Tarea 48) | **Supabase**. Lo lleva Administración desde el panel. 🧪 Solo en pruebas. |
 | Tareas, jornadas, registros, problemas, incidencias y cierres | **Supabase** |
 
 ### Documento `STOCK OSASUN-CLAUDE`
@@ -419,6 +420,16 @@ Notas:
 - Funcionan como un TPV manual: reposición, inicio, ventas, total y fin por producto y día (lunes a sábado); Z, número de ventas, efectivo y Glovo por día; registro de tickets con regalos; pestañas SEMANA PASADA y FACTURACIÓN MENSUAL.
 - La **tienda** apunta la reposición al recibir la bolsa.
 - Son la base de datos de referencia para diseñar el TPV de la Etapa 3.
+
+### Catálogo de venta de las tiendas (T-0020 · Tarea 48, decisión del propietario del 14/12/2026)
+Las tiendas dejarán las plantillas de ventas de Sheets y apuntarán cada venta en la tablet (T-0021). Antes, el **catálogo vive en la base de datos** y lo lleva **Administración** desde el panel (`CONTRATOS.md` §4.6). 🧪 Solo en pruebas.
+- **Qué tiene:** categorías (Exterior, Invernadero, High tech, CBDX, Aceites y cremas, Vapers, Otros), sus formatos con precio y precio de complemento («2g», «4g», «10g», «unidad»…), los productos (variedades) de cada categoría y los packs (cajas de un formato y una categoría, con cantidad; nunca la variedad: la elige la tienda al vender).
+- **Precios:** euros con IVA (PVP), dos decimales. Cada producto toma el precio del formato de su categoría, salvo que tenga uno propio; lo mismo el complemento, que nunca pasa del precio.
+- **Estados del producto:** a la venta (necesita precio en todos sus formatos), solo regalo (puede ir sin precio) y desactivado.
+- **Nada se borra:** se desactiva. No se desactiva lo que usa un producto a la venta o un pack activo, y el error dice qué lo usa.
+- **Nombres:** se comparan sin mayúsculas y sin ningún espacio («4g» y «4 g» son el mismo) y se guardan como se escriben, sin los espacios de los extremos (decisión del propietario).
+- **Registro:** cada cambio, con quién y cuándo; los cambios de precio, con el anterior y el nuevo.
+- **No cambia nada de lo de hoy:** los productos del reparto, de las tiendas (`productos_tienda`) y de la lectura de Sheets siguen saliendo de la hoja.
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
@@ -634,3 +645,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.82 | 12/12/2026 | E2-8 (T-0019 · Tarea 47, PR #54): casos de las tiendas propias (sin hacer, a medias, retrasos al abrir y turnos sin abrir en la app), la tarea «Explica…» en el siguiente turno de la persona, el correo diario a Administración a las 21:45 y el porqué del efectivo con al menos 10 letras. Cabecera al día (78 migraciones). |
 | 1.83 | 13/12/2026 | E2-8 (T-0019 · Tarea 47, PR #55): «Explica…» en pausa en pruebas hasta que esté la pantalla de tienda (los casos y el correo siguen); arreglado el apunte del envío del correo diario (el del 12/12 llegó, pero constaba «enviando»). Cabecera al día (80 migraciones). |
 | 1.84 | 14/12/2026 | E2-8 (T-0019 · Tarea 47, PR #56): el propietario reactiva «Explica…» en pruebas (ajuste a true) y borra los 12 casos del sábado 12/12 (cierre antes por una causa puntual); sale desde el 15/12 con los casos del 14/12. |
+| 1.85 | 14/12/2026 | §9 (T-0020 · Tarea 48, PR #57): el catálogo de venta de las tiendas pasa a la base de datos (categorías, formatos con precio, productos y packs), llevado por Administración desde el panel; precarga con los precios del propietario. Solo en pruebas. Cabecera al día (81 migraciones). |

@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.85 · **Fecha:** 12/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.86 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -79,7 +79,23 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna. La T-0019 · Tarea 47 está fusionada (PR #54; solo en pruebas, producción espera). La siguiente, cuando el propietario diga el próximo paso.
+Ninguna. La T-0020 · Tarea 48 está fusionada (PR #57; solo en pruebas, producción espera). La siguiente, cuando el propietario diga el próximo paso (la venta en la tablet es la T-0021).
+
+---
+
+## 7.0 T-0020 · TAREA 48 (fusionada en el PR #57; solo en pruebas, producción espera): catálogo de productos, precios y packs, en pruebas
+
+**Contexto:** encargo T-0020 copiado por el propietario (decisión del 14/12/2026; `ESTADO_DEL_SISTEMA.md` §9, «Catálogo de venta de las tiendas»). Las tiendas dejarán las plantillas de Sheets y apuntarán cada venta en la tablet (T-0021); antes, el catálogo vive en la base de datos y lo lleva Administración desde el panel. Solo el catálogo: no se toca nada de lo que funciona (`productos_tienda`, `lecturas_sheets`, repartos, atascados, peticiones, pedidos de cliente, muestras, `tienda_hoy`). **Respuestas del propietario antes de empezar:** la función se llama `catalogo_productos()` (ya existe la función del servidor `catalogo`); nombres comparados sin mayúsculas y sin ningún espacio, guardados como se escriben sin los espacios de los extremos, también los formatos dentro de su categoría; los `guardar_*` devuelven el catálogo entero.
+
+1. Migración `20261214171012_catalogo_productos`: tablas `public.catalogo_categorias`, `catalogo_formatos`, `catalogo_productos`, `catalogo_producto_formatos`, `catalogo_packs` y `catalogo_pack_cajas`, con índices únicos sobre `lower(regexp_replace(nombre, '\s', '', 'g'))` (los formatos, por categoría). Sin escritura directa; solo Administración las lee (como `compras` y `casos_tienda`).
+2. Funciones (patrón de `guardar_compra`): `public.x` → `motor.api_x` (`persona_actual('administracion')`) → `motor.x_de`. `catalogo_productos`, `guardar_categoria`, `guardar_formato`, `guardar_producto` y `guardar_pack`; el objeto, `motor.catalogo_productos_de()`. Desactivar lo que usa un producto a la venta o un pack activo: `ESTADO_NO_VALIDO` con `usado_por` (`motor.catalogo_quien_usa`).
+3. Registro: `categoria_guardada`, `formato_guardado`, `producto_guardado` (con `precios`: los formatos cuyo precio propio cambia) y `pack_guardado` (con `cajas_anteriores`); los precios, con `precio_anterior` y `precio_nuevo` (y el complemento).
+4. Precarga en `motor.precargar_catalogo()` (idempotente por nombre; la usan la migración y la prueba): 7 categorías, 12 formatos y 6 packs con 12 cajas. Sin productos.
+5. Prueba 52 nueva (75 comprobaciones). Las demás, sin cambios (la 17 sigue fallando por la fecha, como en `main`).
+
+**Decisiones propias, en el PR para revisar:** un formato no cambia de categoría; no se le quita el precio a un formato que un producto a la venta toma de la categoría; el complemento no va sin precio; un producto a la venta solo lleva formatos activos de una categoría activa (el regalo y el desactivado, no); a un pack desactivado no se le exigen formatos activos; la misma caja o el mismo formato dos veces es error; las cajas de un pack se sustituyen (se borran las filas de cajas, no el pack; quedan en el registro).
+
+**Entrega:** PR **«T-0020 · Tarea 48 — Catálogo de productos, precios y packs»** (#57). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1108,3 +1124,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.83 | 24/11/2026 | T-0017 · Tarea 45 (sin granel: de otra tienda, solo de las que tienen reparto ese día), fusionada en el PR #52. |
 | 1.84 | 09/12/2026 | T-0018 · Tarea 46 (recordatorios en «Salida del reparto»: Nacex del viernes y atascados por recoger), fusionada en el PR #53. |
 | 1.85 | 12/12/2026 | T-0019 · Tarea 47 (tiendas: explicar lo no hecho y los retrasos, y correo diario a las 21:45), fusionada en el PR #54. |
+| 1.86 | 14/12/2026 | T-0020 · Tarea 48 (catálogo de productos, precios y packs), fusionada en el PR #57. |
