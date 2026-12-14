@@ -374,8 +374,14 @@ begin
   perform pg_temp.comprobar('Cuadrar otra vez «no coincide» con motivo: se guarda el motivo',
     not v_r ? 'error' and exists (select 1 from public.cierres_caja k where k.centro_id = pg_temp.d('BASAURI') and k.fecha = f
                                      and not k.coincide and k.motivo = 'Faltan cinco euros en el cajón' and k.z = 50), v_r::text);
+  -- Sin depender de las bolsas ya entregadas: el último día pendiente es este, con el efectivo de la app (13), y el total
+  -- es la suma de los cierres pendientes.
   perform pg_temp.comprobar('«Recibe la bolsa» del día siguiente espera el efectivo de la app',
-    (select efectivo = 13 and dias = array[f] from motor.efectivo_pendiente(pg_temp.d('BASAURI'), f + 1)));
+    (select p.dias[array_length(p.dias, 1)] = f
+            and p.efectivo = (select sum(k.efectivo) from public.cierres_caja k
+                               where k.centro_id = pg_temp.d('BASAURI') and k.fecha = any(p.dias))
+       from motor.efectivo_pendiente(pg_temp.d('BASAURI'), f + 1) p)
+    and (select k.efectivo from public.cierres_caja k where k.centro_id = pg_temp.d('BASAURI') and k.fecha = f) = 13);
 end;
 $$;
 
