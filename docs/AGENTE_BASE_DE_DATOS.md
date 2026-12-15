@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.88 · **Fecha:** 14/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.89 · **Fecha:** 15/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -79,7 +79,29 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app) está en el PR #59, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0022 · Tarea 51 (packs con cajas de producto fijo) está en el PR #60, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0022 · TAREA 51 (fusionada en el PR #60; solo en pruebas, producción espera): packs con cajas de producto fijo, en pruebas
+
+**Contexto:** decisión del propietario (15/12/2026). Cada caja de un pack es «Cualquiera de la categoría» (como hasta ahora) o «Producto fijo», y se pueden mezclar en el mismo pack. Los 6 packs precargados siguen igual (todas sus cajas «cualquiera»).
+- **Catálogo:** `catalogo_pack_cajas.producto_id` opcional (null = cualquiera); si va, el producto es de la categoría del formato y tiene ese formato activo. Ya no es única por (pack, formato) sino por (pack, formato, producto): repetida, el error de siempre «pon una sola caja con la cantidad». `guardar_pack` recibe `[{formato_id, cantidad, producto_id}]`; en un pack activo, el producto fijo tiene que estar a la venta. `catalogo_productos()` trae en cada caja `producto_id` y `producto`.
+- **Producto fijo de un pack activo:** no se desactiva, no pasa a «solo regalo», no cambia de categoría ni se le quita ese formato; el error dice el pack. Con el pack desactivado, sí. El registro guarda las cajas de antes y de después con su producto.
+- **Ventas:** en `catalogo_venta()` la caja fija sale solo con su producto, marcada como fija. `precio_venta` y `vender` solo aceptan ese producto en ella. Puede quedar pendiente.
+- **Respuesta del propietario a mi pregunta (15/12/2026):** una caja fija pendiente **se entrega solo con su producto** («Solo su producto»). Toca un poco la entrega de pendientes: `venta_lineas.producto_fijo`.
+
+**Lo hecho:**
+1. **Migración `20261215100012_packs_producto_fijo`:**
+   - `catalogo_pack_cajas.producto_id` (con índice) y la unicidad `(pack_id, formato_id, producto_id)` con `nulls not distinct` en lugar de `(pack_id, formato_id)`;
+   - `venta_lineas.producto_fijo` (solo en las cajas de pack);
+   - ayudantes `motor.catalogo_packs_con_producto`, `motor.catalogo_error_producto_en_pack` y `motor.variedades_entrega_linea`.
+2. **Funciones rehechas.** Cada cambio va marcado «T-0022 · Tarea 51» y se ha comprobado con `scripts/comparar_funciones.py`; las líneas que «pierden» son las sustituidas por la versión que añade el producto.
+   - Catálogo: `catalogo_productos_de` (la caja con `producto_id` y `producto`), `guardar_producto_de` (las cuatro reglas de uso) y `guardar_pack_de` (la caja fija, sus errores y el registro).
+   - Ventas: `catalogo_venta_de` (`fija`, `producto_id` y una sola variedad), `calcular_venta` (solo su producto en la caja fija y `fija` en cada caja del cálculo), `guardar_venta` (`producto_fijo`), `pendientes_entregar_de` (`fija` y las variedades) y `entregar_pendiente_de` (solo su producto).
+3. **Pruebas:** la 55 es nueva (43 comprobaciones). En la 52 se han puesto al día dos comparaciones exactas del JSON (las cajas traen ahora `producto_id` y `producto`, `null` en las «cualquiera»). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+
+**Entrega:** PR **«T-0022 · Tarea 51 — Packs con cajas de producto fijo»** (#60). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1189,3 +1211,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.86 | 14/12/2026 | T-0020 · Tarea 48 (catálogo de productos, precios y packs), fusionada en el PR #57. |
 | 1.87 | 14/12/2026 | T-0021 · Tarea 49 (ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones), fusionada en el PR #58. |
 | 1.88 | 14/12/2026 | T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), fusionada en el PR #59. |
+| 1.89 | 15/12/2026 | T-0022 · Tarea 51 (packs con cajas de producto fijo), fusionada en el PR #60. |

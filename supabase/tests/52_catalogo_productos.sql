@@ -354,8 +354,10 @@ begin
   perform pg_temp.comprobar('Pack nuevo: al final, con sus cajas en el orden de la lista',
     (select k from jsonb_array_elements(r -> 'packs') k where k ->> 'nombre' = 'Pack prueba')
       - 'id' = jsonb_build_object('nombre', 'Pack prueba', 'precio', 45.00, 'orden', 70, 'activo', true, 'cajas', jsonb_build_array(
-          jsonb_build_object('formato_id', h4, 'categoria', 'High tech', 'formato', '4g', 'cantidad', 2),
-          jsonb_build_object('formato_id', i4, 'categoria', 'Invernadero', 'formato', '4g', 'cantidad', 1))), r::text);
+          jsonb_build_object('formato_id', h4, 'categoria', 'High tech', 'formato', '4g', 'cantidad', 2,
+                             'producto_id', null, 'producto', null),  -- T-0022 · Tarea 51: «cualquiera»
+          jsonb_build_object('formato_id', i4, 'categoria', 'Invernadero', 'formato', '4g', 'cantidad', 1,
+                             'producto_id', null, 'producto', null))), r::text);
   v_id := pg_temp.pack('Pack prueba');
   r := motor.guardar_pack_de(pg_temp.adm(), v_id, 'Pack prueba', 48,
          jsonb_build_array(jsonb_build_object('formato_id', i4, 'cantidad', 3)), null, null);
@@ -364,8 +366,8 @@ begin
       = jsonb_build_array(jsonb_build_array(i4, 3)), r::text);
   perform pg_temp.comprobar('Cambio de precio de un pack: en el registro con el anterior y el nuevo',
     (select datos ->> 'precio_anterior' = '45.00' and datos ->> 'precio_nuevo' = '48.00' and (datos ->> 'cambia_precio')::boolean
-            and datos -> 'cajas_anteriores' = jsonb_build_array(jsonb_build_object('formato_id', h4, 'cantidad', 2),
-                                                               jsonb_build_object('formato_id', i4, 'cantidad', 1))
+            and datos -> 'cajas_anteriores' = jsonb_build_array(jsonb_build_object('formato_id', h4, 'cantidad', 2, 'producto_id', null),
+                                                               jsonb_build_object('formato_id', i4, 'cantidad', 1, 'producto_id', null))
        from public.registro_eventos where tipo = 'pack_guardado' and persona_id = pg_temp.adm()
         and datos ->> 'pack' = v_id::text order by id desc limit 1),
     pg_temp.ultimo('pack_guardado')::text);

@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.39 · **Fecha:** 14/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.40 · **Fecha:** 15/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.40 (T-0022 · Tarea 51) — para Lovable (agente del panel y agente de tienda): packs con cajas de producto fijo.** 🧪 = solo en pruebas. Cada caja de un pack es **«Cualquiera de la categoría»** (como hasta ahora) o **«Producto fijo»**; se pueden mezclar en el mismo pack. Solo se añaden claves: lo de ahora sigue funcionando y los 6 packs precargados siguen con todas sus cajas «cualquiera».
+> 1. **Panel, «Catálogo» (§4.6):** en cada caja de un pack, un selector **«Cualquiera de la categoría» / «Producto fijo»** (con los productos de esa categoría que tienen ese formato). **`guardar_pack`** recibe las cajas como **`[{ formato_id, cantidad, producto_id }]`** (`producto_id` sin dar o `null` = cualquiera). **`catalogo_productos()`** trae en cada caja **`producto_id`** y **`producto`** (el nombre), `null` si es cualquiera: enseñarlo («Aceites y cremas unidad × 2 · Forte»). Errores nuevos (mostrar el mensaje tal cual): la misma caja dos veces, un producto de otra categoría o sin ese formato, un producto que no está a la venta en un pack activo; y, en **`guardar_producto`**, `ESTADO_NO_VALIDO` con `usado_por` al desactivar, pasar a «Solo regalo», cambiar de categoría o quitar el formato a un producto que es caja fija de un pack activo («No se puede desactivar «Forte»: lo usa el pack «2 Forte».»).
+> 2. **Tablet, «Nueva venta» (§9.27):** en `catalogo_venta()`, cada caja de un pack trae **`fija`** (`true`/`false`) y **`producto_id`**. Si `fija: true`, `variedades` trae solo ese producto: **no preguntar la variedad**, enseñarla y mandarla tal cual. Con otra variedad, `precio_venta` y `vender` dan `DATOS_NO_VALIDOS` «En el pack «X» va «Forte»: esa caja no se cambia por otra variedad.» (con `linea`). Una caja fija **puede quedar pendiente** como las demás. En `precio_venta` y `vender`, cada caja del cálculo trae además `fija`.
+> 3. **Tablet, «Pendientes de entregar»:** cada pendiente trae **`fija`**; si es `true`, `variedades` trae solo su producto y se entrega solo con ese (decisión del propietario, 15/12/2026): con otro, `DATOS_NO_VALIDOS` «Esta caja es de «Forte»: no se cambia por otra variedad.».
 
 > **Cambios en 1.39 (T-0021 · Tarea 50) — para Lovable (agente de tienda): el recuento de cajas y el cierre de caja con los totales de la app.** 🧪 = solo en pruebas. Solo en las tiendas con **`tienda_hoy().ventas_activas: true`**; con `false` todo sigue exactamente igual (sin recuento, `cerrar_caja` y el punto de siempre). Se añaden cuatro funciones (§9.28).
 > 1. **Tarea nueva «Recuento de cajas»** (`tipo: "recuento_cajas"`, `clave: "recuento_cajas"`): en el último turno, **30 minutos antes de cerrar**. Trae **`recuento: { estado, a_recontar }`** (`estado`: `contar`, `recontar`, `contado` o `cerrado`). Al abrirla, **`recuento_cajas(tarea_id)`** da las líneas que hay que contar, **por categoría**, **sin ninguna cifra de la app** (a ciegas): un hueco por línea para escribir cuántas cajas hay.
@@ -352,7 +357,7 @@
 | `crear_tarea_admin` · `cancelar_tarea` · `estado_actual` | BD | — | ✔ | ✅ Tarea 4 (🧪 Tarea 29: conflictos, §4.1) |
 | `historico_dia` · `historico_dias` | BD | — | ✔ | ✅ Tarea 13 |
 | `cierre` · `cierres_recientes` | BD | — | ✔ | ✅ Tarea 4 |
-| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6) |
+| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51 |
 | `generar_jornada` · `generar_cierre` · `enviar_correo` | Internas | — | — | ✅ |
 
 Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
@@ -372,7 +377,7 @@ Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
 | `crear_incidencia_tienda` | BD | ✔ | — | 🧪 Tarea 30 |
 | `confirmar_envio` | BD | ✔ | — | 🧪 Tarea 30b |
 | `crear_pedido_tienda` | BD | ✔ | — | 🧪 Tarea 30c |
-| `catalogo_venta` · `precio_venta` · `vender` · `mis_ventas` · `anular_venta` · `pedir_anulacion` · `pendientes_entregar` · `entregar_pendiente` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 49 (§9.27) |
+| `catalogo_venta` · `precio_venta` · `vender` · `mis_ventas` · `anular_venta` · `pedir_anulacion` · `pendientes_entregar` · `entregar_pendiente` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 49 (§9.27); cajas fijas de los packs, T-0022 · Tarea 51 |
 | `solicitudes_ventas_pendientes` · `decidir_anulacion` | BD | — | ✔ | 🧪 T-0021 · Tarea 49 (§9.27) |
 | `recuento_cajas` · `contar_cajas` · `terminar_recuento` · `cuadrar_caja` | BD | ✔ (con `ventas_tienda_activa`) | — | 🧪 T-0021 · Tarea 50 (§9.28) |
 | Todas las del almacén y las de Administración de arriba | — | — (`NO_AUTORIZADO`) | — | 🧪 Tarea 27 |
@@ -865,12 +870,12 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
     productos: [ { id, nombre, estado, orden,
       formatos: [ { formato_id, nombre, precio_propio, precio_complemento_propio, precio, precio_complemento, activo } ] } ] } ],
   packs: [ { id, nombre, precio, orden, activo,
-    cajas: [ { formato_id, categoria, formato, cantidad } ] } ] }
+    cajas: [ { formato_id, categoria, formato, cantidad, producto_id, producto } ] } ] }
 ```
 - Todo, incluido lo desactivado, en su `orden` (y por nombre a igual orden). Los formatos de cada producto, en el orden de los formatos de su categoría.
 - En los formatos de un producto, **`precio` y `precio_complemento` son los que valen**: el propio si lo tiene (`precio_propio`, `precio_complemento_propio`) y, si no, el del formato de la categoría. Cada uno por separado: un producto puede tener precio propio y el complemento de la categoría. `activo: false` = el formato se quitó del producto (sigue ahí con sus precios propios, por si vuelve).
 - `estado` del producto: `"venta"` (a la venta), `"regalo"` (solo regalo) o `"desactivado"`.
-- Las cajas de un pack llevan la categoría y el formato, **nunca la variedad**: la elige la tienda al vender.
+- Las cajas de un pack llevan la categoría y el formato. **`producto_id` y `producto` (el nombre)** (T-0022 · Tarea 51 🧪): si la caja es de **producto fijo**, ese producto; si es **«cualquiera de la categoría»**, `null` y la variedad la elige la tienda al vender.
 
 **`guardar_categoria(id?, nombre, orden?, activa?)`**
 - `activa` sin dar: `true` al crear; al cambiar, la que tenía.
@@ -886,9 +891,12 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 - `formatos`: `[{ formato_id, precio?, precio_complemento? }]`; `precio` o `precio_complemento` sin dar o `null` = el de la categoría. **La lista sustituye a la anterior**: el formato que no viene se desactiva (no se borra) y, si vuelve, se reactiva. Sin lista = lista vacía.
 - Solo formatos **de su categoría**: «El formato «4g» no es de Prueba: un producto solo lleva formatos de su categoría.» El mismo formato dos veces, error.
 - **A la venta** necesita al menos un formato, precio en todos (propio o de la categoría), formatos activos y la categoría activa: «Pon precio a «X» en 10g o márcalo como Solo regalo.» / «Elige al menos un formato con precio para «X» o márcalo como Solo regalo.» **Solo regalo** y **desactivado** pueden ir sin precio.
+- **Producto fijo de un pack activo** (T-0022 · Tarea 51 🧪): no se puede **desactivar**, pasar a **«Solo regalo»**, **cambiar de categoría** ni **quitarle ese formato**. `ESTADO_NO_VALIDO` con el pack y `usado_por` (todos): «No se puede desactivar «Forte»: lo usa el pack «2 Forte» y 1 más.», «No se puede pasar «Forte» a Solo regalo: …», «No se puede cambiar de categoría «Forte»: …», «No se puede quitar el formato «10g» a «Kush»: …». Con los packs desactivados, se puede. Lo demás (precio, nombre, orden, otros formatos) se cambia como siempre.
 
 **`guardar_pack(id?, nombre, precio, cajas, orden?, activo?)`**
-- `cajas`: `[{ formato_id, cantidad }]`, en el orden en que se enseñan. **La lista sustituye a la anterior.** Al menos una caja; `cantidad` de 1 a 10 (si no, `CANTIDAD_FUERA_DE_RANGO` «La cantidad de cada caja va de 1 a 10.»); el mismo formato dos veces, error («… está dos veces: pon una sola caja con la cantidad.»).
+- `cajas`: `[{ formato_id, cantidad, producto_id? }]`, en el orden en que se enseñan. **La lista sustituye a la anterior.** Al menos una caja; `cantidad` de 1 a 10 (si no, `CANTIDAD_FUERA_DE_RANGO` «La cantidad de cada caja va de 1 a 10.»); la misma caja dos veces (el mismo formato y el mismo producto fijo, o el mismo formato «cualquiera»), error («Invernadero 4g está dos veces: pon una sola caja con la cantidad.», ««Forte» (Aceites y cremas unidad) está dos veces: …»).
+- **`producto_id`** (T-0022 · Tarea 51 🧪, decisión del propietario del 15/12/2026): sin dar o `null` = **«cualquiera de la categoría»** (la variedad se elige al vender); con un producto = **caja de producto fijo** (en la venta solo vale ese producto). En un mismo pack se pueden mezclar, también del mismo formato (una fija de «Forte» y otra «cualquiera»; o dos fijas de productos distintos). El producto tiene que ser **de la categoría del formato** («… no es de Aceites y cremas: en una caja de Aceites y cremas unidad solo va un producto de Aceites y cremas.») y **tener ese formato activo** (««X» no tiene el formato 10g.»); en un pack activo, además, **a la venta** (««X» no está a la venta: en un pack activo, cada caja fija tiene que ser de un producto a la venta.»). Un `producto_id` que no existe: `NO_ENCONTRADO`. Todo `DATOS_NO_VALIDOS` salvo eso.
+- El registro guarda las cajas de antes y de después, con su `producto_id`.
 - `precio` mayor que 0. Un pack activo solo lleva formatos activos de categorías activas.
 - `activo` sin dar: `true` al crear; al cambiar, el que tenía.
 
@@ -1463,11 +1471,12 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 ```
 { categorias: [ { id, nombre, productos: [ { id, nombre, formatos: [ { formato_id, nombre, precio, precio_complemento } ] } ] } ],
   regalos:    [ { producto_id, nombre, categoria, formatos: [ { formato_id, nombre } ] } ],
-  packs:      [ { id, nombre, precio, cajas: [ { formato_id, categoria, formato, cantidad, variedades: [ { producto_id, nombre } ] } ] } ] }
+  packs:      [ { id, nombre, precio, cajas: [ { formato_id, categoria, formato, cantidad, fija, producto_id, variedades: [ { producto_id, nombre } ] } ] } ] }
 ```
 - `categorias`: solo categorías activas con productos **a la venta**, y de cada uno sus formatos activos con precio (`precio_complemento`: `null` si no tiene).
 - `regalos`: los productos **solo regalo**. Los productos a la venta también se pueden regalar (con sus formatos de `categorias`).
 - `packs`: los activos. Cada caja dice su categoría y formato y **cuántas** lleva (`cantidad`); `variedades` son las que se pueden elegir para esa caja. Nada desactivado sale.
+- **Cajas de producto fijo** (T-0022 · Tarea 51 🧪, §4.6): **`fija: true`** y **`producto_id`** el producto; `variedades` trae **solo ese** (la tablet no pregunta la variedad). Las «cualquiera»: `fija: false`, `producto_id: null`. Un pack con una caja fija cuyo producto no se puede vender en ese formato no sale.
 
 **Las líneas de una venta** (`lineas`, para `precio_venta`, `vender` y la venta correcta de `pedir_anulacion`): de 1 a 100.
 ```
@@ -1476,6 +1485,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 { tipo: "regalo", producto_id, formato_id, cantidad }
 ```
 - `cantidad`: de 1 a 20 (si no, `CANTIDAD_FUERA_DE_RANGO`). En un pack, tantas `cajas` como lleva (un pack con «High tech 4g × 2» lleva dos entradas de 4g; pueden ser la misma variedad o distintas).
+- **Caja fija** (T-0022 · Tarea 51 🧪): va con su producto, en cualquier orden entre las del pack; con otra variedad, `DATOS_NO_VALIDOS` «En el pack «X» va «Forte»: esa caja no se cambia por otra variedad.» (con `linea`). Puede quedar pendiente.
 - **`pendiente: true`** (una caja suelta o una caja de un pack): el cliente la paga hoy pero se la lleva otro día. En una caja suelta, vale para toda la `cantidad`. Con alguna pendiente hace falta **`cliente`** (su nombre, 60 letras como mucho). Un regalo no queda pendiente.
 - Se puede vender **solo regalos** (total 0): sigue haciendo falta la forma de pago (efectivo o tarjeta).
 
@@ -1488,8 +1498,9 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 ```
 { forma_pago, importe_glovo, cliente, total, hay_pendientes,
   lineas: [ { indice, tipo, producto_id, formato_id, pack_id, cantidad, pendiente, precio, precio_complemento,
-              unidades_complemento, importe, texto, cajas?: [ { producto_id, formato_id, pendiente, texto } ] } ] }
+              unidades_complemento, importe, texto, cajas?: [ { producto_id, formato_id, pendiente, texto, fija } ] } ] }
 ```
+- `fija` en cada caja de un pack (T-0022 · Tarea 51 🧪): `true` si cubre una caja fija del pack (si el mismo producto va también en una «cualquiera» del mismo formato, la primera que llega es la fija).
 - `texto` listo para enseñar: «3 × Amnesia (CBDX 2g) — 36,00 € (1 a precio de complemento)», «Pack invernadero — 50,00 €» (con el `texto` de cada caja), «Regalo: 1 × Lemon (CBDX 2g)». `importe` de un regalo: 0.
 - **`forma_pago`**: `"efectivo"`, `"tarjeta"` (en pantalla «Tarjeta/Bizum») o `"glovo"`. **Glovo** necesita `importe_glovo` (mayor que 0): el total es ese importe y las líneas van sin precio (`importe: null`, `texto` sin euros). Con las otras dos, `importe_glovo` va vacío.
 - Errores: `DATOS_NO_VALIDOS` (con `linea`: la posición, desde 1, de la línea que hay que corregir, cuando es de una línea) y `CANTIDAD_FUERA_DE_RANGO` (con `linea`). Mostrar el mensaje tal cual. Algunos: «Ese producto no está a la venta en ese formato.», «El pack «X» lleva 2 cajas: elige la variedad de cada una.», «En el pack «X», cada caja tiene que ser de su categoría y formato.», «Con Glovo, escribe el importe del pedido.».
@@ -1527,12 +1538,13 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - Una sola petición pendiente por venta. `id_cliente`: repetir la misma llamada no la duplica.
 - Errores: `ESTADO_NO_VALIDO` («Esta venta es de hoy: anúlala desde «Mis ventas».», «Ya se ha pedido anular esta venta: la decide Administración.», ya anulada), `MOTIVO_OBLIGATORIO`, `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `SIN_PERSONA`.
 
-**`pendientes_entregar()`** (tablet, «Pendientes de entregar») → `{ pendientes: [ { pendiente_id, venta_id, fecha, hora, cliente, texto, cantidad, producto_id, formato_id, variedades: [ { producto_id, nombre } ] } ] }`
+**`pendientes_entregar()`** (tablet, «Pendientes de entregar») → `{ pendientes: [ { pendiente_id, venta_id, fecha, hora, cliente, texto, cantidad, producto_id, formato_id, variedades: [ { producto_id, nombre } ], fija } ] }`
 - Las cajas pendientes de la tienda (de cualquier día), la más antigua primero. `variedades`: la pedida primero y las demás de su categoría a la venta en ese formato.
+- **`fija: true`** (T-0022 · Tarea 51 🧪): es la caja fija de un pack; `variedades` trae solo su producto y **se entrega solo con ese** (decisión del propietario, 15/12/2026).
 
 **`entregar_pendiente(pendiente_id, producto_id)`** (tablet, botón «Entregada») → `pendientes_entregar()`
 - `producto_id`: la variedad que se da (puede ser otra, de la misma categoría y formato). **Resta del stock ese día** y guarda quién y cuándo; la venta guarda la pedida y la entregada.
-- Errores: `ESTADO_NO_VALIDO` («Esta caja ya está entregada.», venta anulada), `DATOS_NO_VALIDOS` («Elige una variedad de la misma categoría y formato.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
+- Errores: `ESTADO_NO_VALIDO` («Esta caja ya está entregada.», venta anulada), `DATOS_NO_VALIDOS` («Elige una variedad de la misma categoría y formato.»; en una caja fija, «Esta caja es de «Forte»: no se cambia por otra variedad.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
 
 **`solicitudes_ventas_pendientes()`** (panel, Administración) → `{ solicitudes: [ { id, tienda_id, tienda, pedida_en, pedida_por, motivo, venta, venta_correcta } ] }`
 - `venta`: el objeto venta. `venta_correcta`: `null` o `{ forma_pago, forma_pago_texto, total, total_texto, cliente, lineas: [ { texto, cajas } ] }`. La más antigua primero.
