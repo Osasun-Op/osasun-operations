@@ -99,7 +99,11 @@ Ninguna nueva. La T-0022 · Tarea 51 (packs con cajas de producto fijo) está en
 2. **Funciones rehechas.** Cada cambio va marcado «T-0022 · Tarea 51» y se ha comprobado con `scripts/comparar_funciones.py`; las líneas que «pierden» son las sustituidas por la versión que añade el producto.
    - Catálogo: `catalogo_productos_de` (la caja con `producto_id` y `producto`), `guardar_producto_de` (las cuatro reglas de uso) y `guardar_pack_de` (la caja fija, sus errores y el registro).
    - Ventas: `catalogo_venta_de` (`fija`, `producto_id` y una sola variedad), `calcular_venta` (solo su producto en la caja fija y `fija` en cada caja del cálculo), `guardar_venta` (`producto_fijo`), `pendientes_entregar_de` (`fija` y las variedades) y `entregar_pendiente_de` (solo su producto).
-3. **Pruebas:** la 55 es nueva (43 comprobaciones). En la 52 se han puesto al día dos comparaciones exactas del JSON (las cajas traen ahora `producto_id` y `producto`, `null` en las «cualquiera»). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+3. **Pruebas:** la 55 es nueva (49 comprobaciones). En la 52 se han puesto al día dos comparaciones exactas del JSON (las cajas traen ahora `producto_id` y `producto`, `null` en las «cualquiera»). Las demás, sin cambios: la 17 sigue fallando por la fecha, como en `main`.
+
+**Revisión del propietario (15/12/2026, PR #60):**
+1. La prueba 52 no depende ya de los productos ni de los packs dados de alta en pruebas: usa categorías, formatos y un pack inventados («Prueba Tres», «Prueba Cuatro», «Prueba pack cuatro») donde antes usaba «Otros», «Vapers» y «2 vapers»; mira solo lo precargado; el orden del pack nuevo y el error del formato «4g» se calculan con lo que haya.
+2. Una caja pendiente ya está pagada: se entrega siempre con el producto pedido, aunque después se haya desactivado; en una «cualquiera», otra variedad solo si está a la venta. Era ya así (`motor.variedades_entrega` deja siempre la pedida): no cambia ninguna función; la prueba 55 lo comprueba (fija y «cualquiera» con los productos desactivados).
 
 **Entrega:** PR **«T-0022 · Tarea 51 — Packs con cajas de producto fijo»** (#60). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 

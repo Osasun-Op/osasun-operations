@@ -3,7 +3,7 @@
 -- categoría o sin ese formato, producto que no está a la venta en un pack activo; registro con el producto; reglas de
 -- uso (desactivar, solo regalo, cambiar de categoría, quitar el formato) con el pack activo y desactivado. Ventas:
 -- catalogo_venta con la caja fija; precio_venta y vender con la fija y con otra variedad; caja fija pendiente y su
--- entrega (solo su producto). Los packs precargados, igual. Cuentas, nombres y productos inventados (@osasun.invalid,
+-- entrega (solo su producto, también si después se desactiva). Los packs precargados, igual. Cuentas, nombres y productos inventados (@osasun.invalid,
 -- «Prueba …»). Transacción deshecha al final.
 begin;
 
@@ -314,13 +314,24 @@ begin
   r := motor.entregar_pendiente_de(pg_temp.bas(), v_otra, pg_temp.prod('Prueba Aceite FS'), pg_temp.a(f, '13:05'));
   perform pg_temp.comprobar('La «cualquiera» pendiente se sigue entregando con otra variedad de su categoría y formato',
     not r ? 'error' and (select producto_entregado_id = pg_temp.prod('Prueba Aceite FS') from public.venta_lineas where id = v_otra), r::text);
+  -- Otras dos pendientes (una fija de Forte y una «cualquiera» de Crema) que se entregan al final, con los productos ya
+  -- desactivados (respuesta del propietario del 15/12/2026, PR #60).
+  r := motor.vender_de(pg_temp.bas(), gen_random_uuid(), jsonb_build_array(
+         pg_temp.pack('Prueba mixto fijo', jsonb_build_array(pg_temp.pc('Prueba Forte', 'Aceites y cremas', 'unidad', true),
+                                                             pg_temp.pc('Prueba Crema', 'Aceites y cremas', 'unidad', true)))),
+         'efectivo', null, 'Cliente Prueba', pg_temp.a(f, '13:10'));
+  perform pg_temp.comprobar('Preparación: otra venta con una fija y una «cualquiera» pendientes', not r ? 'error', r::text);
 end;
 $$;
 
 -- Con el pack desactivado, el producto ya se puede tocar; y no se vuelve a activar con el producto fuera de la venta.
+-- Las pendientes de productos desactivados se siguen entregando con lo pedido.
 do $$
 declare
   r jsonb;
+  v_p jsonb;
+  v_fija uuid;
+  v_otra uuid;
   v_unidad jsonb := jsonb_build_array(pg_temp.pf('Aceites y cremas', 'unidad', 32));
 begin
   r := jsonb_build_array(
@@ -336,6 +347,35 @@ begin
   perform pg_temp.comprobar('Con los packs desactivados, pasar a «solo regalo» se puede', not r ? 'error', r::text);
   r := pg_temp.producto('Prueba Forte', 'Aceites y cremas', 'desactivado', v_unidad);
   perform pg_temp.comprobar('… y desactivarlo también', not r ? 'error', r::text);
+
+  -- Una caja pendiente ya está pagada: se entrega con el producto pedido aunque después se haya desactivado; otra variedad
+  -- (en una «cualquiera»), solo si está a la venta (respuesta del propietario del 15/12/2026, PR #60).
+  r := pg_temp.producto('Prueba Crema', 'Aceites y cremas', 'desactivado', jsonb_build_array(pg_temp.pf('Aceites y cremas', 'unidad', 20)));
+  v_p := motor.pendientes_entregar_de(pg_temp.bas());
+  select (x ->> 'pendiente_id')::uuid into v_fija from jsonb_array_elements(v_p -> 'pendientes') x where (x ->> 'fija')::boolean;
+  select (x ->> 'pendiente_id')::uuid into v_otra from jsonb_array_elements(v_p -> 'pendientes') x where not (x ->> 'fija')::boolean;
+  perform pg_temp.comprobar('Pendientes con los productos desactivados: la fija con su producto; la otra, la pedida y las que están a la venta',
+    not r ? 'error' and (select jsonb_agg(jsonb_build_array((x ->> 'fija')::boolean,
+                                        (select jsonb_agg(y ->> 'nombre') from jsonb_array_elements(x -> 'variedades') y
+                                          where y ->> 'nombre' like 'Prueba %'))
+                      order by (x ->> 'fija')::boolean desc)
+       from jsonb_array_elements(v_p -> 'pendientes') x)
+    = '[[true, ["Prueba Forte"]], [false, ["Prueba Crema", "Prueba Aceite FS"]]]'::jsonb, v_p::text);
+  r := motor.entregar_pendiente_de(pg_temp.bas(), v_fija, pg_temp.prod('Prueba Forte'), pg_temp.a('2027-02-04', '14:00'));
+  perform pg_temp.comprobar('La fija se entrega con su producto aunque esté desactivado',
+    not r ? 'error' and (select entrega = 'entregada' and producto_entregado_id = pg_temp.prod('Prueba Forte')
+                           from public.venta_lineas where id = v_fija), r::text);
+  r := motor.entregar_pendiente_de(pg_temp.bas(), v_otra, pg_temp.prod('Prueba Muestra crema'), pg_temp.a('2027-02-04', '14:05'));
+  perform pg_temp.comprobar('En la «cualquiera», otra variedad que no está a la venta (solo regalo) → error',
+    pg_temp.mensaje(r) = 'Elige una variedad de la misma categoría y formato.', r::text);
+  r := motor.entregar_pendiente_de(pg_temp.bas(), v_otra, pg_temp.prod('Prueba Forte'), pg_temp.a('2027-02-04', '14:05'));
+  perform pg_temp.comprobar('… ni otra variedad desactivada',
+    pg_temp.mensaje(r) = 'Elige una variedad de la misma categoría y formato.'
+    and (select entrega = 'pendiente' from public.venta_lineas where id = v_otra), r::text);
+  r := motor.entregar_pendiente_de(pg_temp.bas(), v_otra, pg_temp.prod('Prueba Crema'), pg_temp.a('2027-02-04', '14:05'));
+  perform pg_temp.comprobar('La «cualquiera» se entrega con la pedida aunque esté desactivada',
+    not r ? 'error' and (select entrega = 'entregada' and producto_entregado_id = pg_temp.prod('Prueba Crema')
+                           from public.venta_lineas where id = v_otra), r::text);
   r := pg_temp.pack_guardar('Prueba Kush fija', 30, jsonb_build_array(pg_temp.bx('Invernadero', '10g', 1, 'Prueba Kush')), false);
   r := pg_temp.producto('Prueba Kush', 'Invernadero', 'venta', jsonb_build_array(pg_temp.pf('Invernadero', '4g')));
   perform pg_temp.comprobar('… y quitarle el formato', not r ? 'error', r::text);

@@ -2,6 +2,8 @@
 -- productos y packs; nombres repetidos (mayúsculas y espacios) y vacíos; precio que vale; complemento; productos a la
 -- venta y solo regalo; desactivar lo que se usa; packs; registro de los cambios de precio; precarga completa y sin
 -- duplicar. Nombres y cuentas inventados (@osasun.invalid). Transacción deshecha al final.
+-- T-0022 · Tarea 51: no depende de los productos ni de los packs que se hayan dado de alta en pruebas (solo mira lo
+-- precargado y lo que crea la prueba).
 begin;
 
 -- Aísla la prueba de las cuentas reales de las tiendas. Se deshace al final.
@@ -67,7 +69,8 @@ begin
     (select jsonb_agg(jsonb_build_array(k ->> 'nombre', (k ->> 'precio')::numeric,
                                         (select jsonb_agg(jsonb_build_array(b ->> 'categoria', b ->> 'formato', (b ->> 'cantidad')::int))
                                            from jsonb_array_elements(k -> 'cajas') b)))
-       from jsonb_array_elements(v_cat -> 'packs') k)
+       from jsonb_array_elements(v_cat -> 'packs') k
+      where k ->> 'nombre' in ('Pack invernadero', 'Pack high tech', 'Pack CBDX', 'Pack mixto', 'Pack mixto CBDX', '2 vapers'))
     = '[["Pack invernadero", 50, [["Invernadero", "4g", 1], ["Invernadero", "10g", 1]]],
         ["Pack high tech", 65, [["High tech", "4g", 1], ["High tech", "10g", 1]]],
         ["Pack CBDX", 80, [["CBDX", "4g", 1], ["CBDX", "10g", 1]]],
@@ -75,11 +78,13 @@ begin
         ["Pack mixto CBDX", 54, [["Invernadero", "4g", 1], ["High tech", "4g", 1], ["CBDX", "4g", 1]]],
         ["2 vapers", 59, [["Vapers", "unidad", 2]]]]'::jsonb,
     (v_cat -> 'packs')::text);
-  perform pg_temp.comprobar('Precarga: ningún producto y todo activo',
-    not exists (select 1 from public.catalogo_productos)
-    and not exists (select 1 from public.catalogo_categorias where not activa)
-    and not exists (select 1 from public.catalogo_formatos where not activo)
-    and not exists (select 1 from public.catalogo_packs where not activo));
+  perform pg_temp.comprobar('Precarga: las categorías, sus formatos y los packs precargados, activos',
+    not exists (select 1 from public.catalogo_categorias c
+                 where c.nombre in ('Exterior', 'Invernadero', 'High tech', 'CBDX', 'Aceites y cremas', 'Vapers', 'Otros')
+                   and (not c.activa or exists (select 1 from public.catalogo_formatos f where f.categoria_id = c.id and not f.activo)))
+    and not exists (select 1 from public.catalogo_packs
+                     where nombre in ('Pack invernadero', 'Pack high tech', 'Pack CBDX', 'Pack mixto', 'Pack mixto CBDX', '2 vapers')
+                       and not activo));
   v_antes := array[(select count(*) from public.catalogo_categorias)::int, (select count(*) from public.catalogo_formatos)::int,
                    (select count(*) from public.catalogo_packs)::int, (select count(*) from public.catalogo_pack_cajas)::int];
   perform motor.precargar_catalogo();
@@ -125,14 +130,21 @@ begin
   r := motor.guardar_categoria_de(pg_temp.adm(), gen_random_uuid(), 'Otra', null, null);
   perform pg_temp.comprobar('Categoría que no existe → NO_ENCONTRADO', pg_temp.codigo(r) = 'NO_ENCONTRADO', r::text);
   r := motor.guardar_categoria_de(pg_temp.adm(), null, 'Prueba Dos', null, null);
-  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Otros'), 'Otros', null, false);
+  -- Una categoría con un formato que no usa nada y otra con un pack (inventados: no dependen de lo que haya en pruebas).
+  r := motor.guardar_categoria_de(pg_temp.adm(), null, 'Prueba Tres', null, null);
+  r := motor.guardar_formato_de(pg_temp.adm(), null, pg_temp.cat('Prueba Tres'), 'unidad', 5, null, null, null);
+  r := motor.guardar_categoria_de(pg_temp.adm(), null, 'Prueba Cuatro', null, null);
+  r := motor.guardar_formato_de(pg_temp.adm(), null, pg_temp.cat('Prueba Cuatro'), 'unidad', 5, null, null, null);
+  r := motor.guardar_pack_de(pg_temp.adm(), null, 'Prueba pack cuatro', 9,
+         jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Prueba Cuatro', 'unidad'), 'cantidad', 2)), null, null);
+  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Prueba Tres'), 'Prueba Tres', null, false);
   perform pg_temp.comprobar('Desactivar una categoría que no se usa',
-    exists (select 1 from public.catalogo_categorias where nombre = 'Otros' and not activa), r::text);
-  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Vapers'), 'Vapers', null, false);
+    exists (select 1 from public.catalogo_categorias where nombre = 'Prueba Tres' and not activa), r::text);
+  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Prueba Cuatro'), 'Prueba Cuatro', null, false);
   perform pg_temp.comprobar('Desactivar una categoría que usa un pack activo → error que lo nombra',
     pg_temp.codigo(r) = 'ESTADO_NO_VALIDO'
-    and pg_temp.mensaje(r) = 'No se puede desactivar la categoría «Vapers»: la usa el pack «2 vapers».'
-    and exists (select 1 from public.catalogo_categorias where nombre = 'Vapers' and activa), r::text);
+    and pg_temp.mensaje(r) = 'No se puede desactivar la categoría «Prueba Cuatro»: la usa el pack «Prueba pack cuatro».'
+    and exists (select 1 from public.catalogo_categorias where nombre = 'Prueba Cuatro' and activa), r::text);
 end;
 $$;
 
@@ -182,10 +194,13 @@ begin
         and datos ->> 'formato' = pg_temp.fmt('Prueba uno', '4g')::text order by id desc limit 1),
     pg_temp.ultimo('formato_guardado')::text);
   r := motor.guardar_formato_de(pg_temp.adm(), pg_temp.fmt('Invernadero', '4g'), pg_temp.cat('Invernadero'), '4g', 18, null, null, false);
+  -- En pruebas puede haber productos con ese formato: salen antes que los packs en usado_por.
   perform pg_temp.comprobar('Desactivar un formato que usan packs activos → error que nombra el primero',
     pg_temp.codigo(r) = 'ESTADO_NO_VALIDO'
-    and pg_temp.mensaje(r) = 'No se puede desactivar el formato «4g»: lo usa el pack «Pack invernadero» y 2 más.'
-    and r #> '{error,usado_por}' = '["el pack «Pack invernadero»", "el pack «Pack mixto»", "el pack «Pack mixto CBDX»"]', r::text);
+    and pg_temp.mensaje(r) = 'No se puede desactivar el formato «4g»: lo usa ' || (r #>> '{error,usado_por,0}') || ' y '
+                             || (jsonb_array_length(r #> '{error,usado_por}') - 1) || ' más.'
+    and r #> '{error,usado_por}' @> '["el pack «Pack invernadero»", "el pack «Pack mixto»", "el pack «Pack mixto CBDX»"]'
+    and exists (select 1 from public.catalogo_formatos where id = pg_temp.fmt('Invernadero', '4g') and activo), r::text);
 end;
 $$;
 
@@ -311,6 +326,7 @@ declare
   i4 uuid := pg_temp.fmt('Invernadero', '4g');
   h4 uuid := pg_temp.fmt('High tech', '4g');
   v_id uuid;
+  v_orden int := (select max(orden) + 10 from public.catalogo_packs);  -- al final, haya los packs que haya
 begin
   r := motor.guardar_pack_de(pg_temp.adm(), null, 'Pack prueba', 45, '[]', null, null);
   perform pg_temp.comprobar('Pack sin cajas → error', pg_temp.mensaje(r) = 'Un pack necesita al menos una caja.', r::text);
@@ -331,9 +347,9 @@ begin
   perform pg_temp.comprobar('Pack con un formato desactivado → error',
     pg_temp.mensaje(r) = 'El formato Prueba uno 4g está desactivado.', r::text);
   r := motor.guardar_pack_de(pg_temp.adm(), null, 'Pack prueba', 45,
-         jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Otros', 'unidad'), 'cantidad', 1)), null, null);
+         jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Prueba Tres', 'unidad'), 'cantidad', 1)), null, null);
   perform pg_temp.comprobar('Pack con un formato de una categoría desactivada → error',
-    pg_temp.mensaje(r) = 'La categoría «Otros» está desactivada.', r::text);
+    pg_temp.mensaje(r) = 'La categoría «Prueba Tres» está desactivada.', r::text);
   r := motor.guardar_pack_de(pg_temp.adm(), null, 'Pack prueba', 0,
          jsonb_build_array(jsonb_build_object('formato_id', i4, 'cantidad', 1)), null, null);
   perform pg_temp.comprobar('Pack con precio 0 → error', pg_temp.mensaje(r) = 'Pon el precio del pack.', r::text);
@@ -353,7 +369,7 @@ begin
          null, null);
   perform pg_temp.comprobar('Pack nuevo: al final, con sus cajas en el orden de la lista',
     (select k from jsonb_array_elements(r -> 'packs') k where k ->> 'nombre' = 'Pack prueba')
-      - 'id' = jsonb_build_object('nombre', 'Pack prueba', 'precio', 45.00, 'orden', 70, 'activo', true, 'cajas', jsonb_build_array(
+      - 'id' = jsonb_build_object('nombre', 'Pack prueba', 'precio', 45.00, 'orden', v_orden, 'activo', true, 'cajas', jsonb_build_array(
           jsonb_build_object('formato_id', h4, 'categoria', 'High tech', 'formato', '4g', 'cantidad', 2,
                              'producto_id', null, 'producto', null),  -- T-0022 · Tarea 51: «cualquiera»
           jsonb_build_object('formato_id', i4, 'categoria', 'Invernadero', 'formato', '4g', 'cantidad', 1,
@@ -371,12 +387,13 @@ begin
        from public.registro_eventos where tipo = 'pack_guardado' and persona_id = pg_temp.adm()
         and datos ->> 'pack' = v_id::text order by id desc limit 1),
     pg_temp.ultimo('pack_guardado')::text);
-  r := motor.guardar_pack_de(pg_temp.adm(), pg_temp.pack('2 vapers'), '2 vapers', 59,
-         jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Vapers', 'unidad'), 'cantidad', 2)), null, false);
-  perform pg_temp.comprobar('Desactivar un pack', exists (select 1 from public.catalogo_packs where nombre = '2 vapers' and not activo), r::text);
-  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Vapers'), 'Vapers', null, false);
+  r := motor.guardar_pack_de(pg_temp.adm(), pg_temp.pack('Prueba pack cuatro'), 'Prueba pack cuatro', 9,
+         jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Prueba Cuatro', 'unidad'), 'cantidad', 2)), null, false);
+  perform pg_temp.comprobar('Desactivar un pack',
+    exists (select 1 from public.catalogo_packs where nombre = 'Prueba pack cuatro' and not activo), r::text);
+  r := motor.guardar_categoria_de(pg_temp.adm(), pg_temp.cat('Prueba Cuatro'), 'Prueba Cuatro', null, false);
   perform pg_temp.comprobar('Con el pack desactivado, la categoría ya se puede desactivar',
-    exists (select 1 from public.catalogo_categorias where nombre = 'Vapers' and not activa), r::text);
+    exists (select 1 from public.catalogo_categorias where nombre = 'Prueba Cuatro' and not activa), r::text);
   r := motor.guardar_pack_de(pg_temp.adm(), gen_random_uuid(), 'Otro', 45,
          jsonb_build_array(jsonb_build_object('formato_id', i4, 'cantidad', 1)), null, null);
   perform pg_temp.comprobar('Pack que no existe → NO_ENCONTRADO', pg_temp.codigo(r) = 'NO_ENCONTRADO', r::text);
