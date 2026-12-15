@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.87 · **Fecha:** 14/12/2026 · **Estado:**
+**Versión:** 1.88 · **Fecha:** 15/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (84 migraciones; las dos últimas, el recuento de cajas y el cierre de caja con los totales de la app, con el panel de cierres, T-0021 · Tarea 50, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (85 migraciones; la última, los packs con cajas de producto fijo, T-0022 · Tarea 51, PR #60; antes, el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -424,7 +424,7 @@ Notas:
 
 ### Catálogo de venta de las tiendas (T-0020 · Tarea 48, decisión del propietario del 14/12/2026)
 Las tiendas dejarán las plantillas de ventas de Sheets y apuntarán cada venta en la tablet (T-0021). Antes, el **catálogo vive en la base de datos** y lo lleva **Administración** desde el panel (`CONTRATOS.md` §4.6). 🧪 Solo en pruebas.
-- **Qué tiene:** categorías (Exterior, Invernadero, High tech, CBDX, Aceites y cremas, Vapers, Otros), sus formatos con precio y precio de complemento («2g», «4g», «10g», «unidad»…), los productos (variedades) de cada categoría y los packs (cajas de un formato y una categoría, con cantidad; nunca la variedad: la elige la tienda al vender).
+- **Qué tiene:** categorías (Exterior, Invernadero, High tech, CBDX, Aceites y cremas, Vapers, Otros), sus formatos con precio y precio de complemento («2g», «4g», «10g», «unidad»…), los productos (variedades) de cada categoría y los packs (cajas de un formato y una categoría, con cantidad; la variedad la elige la tienda al vender, salvo en las cajas de producto fijo: ver abajo).
 - **Precios:** euros con IVA (PVP), dos decimales. Cada producto toma el precio del formato de su categoría, salvo que tenga uno propio; lo mismo el complemento, que nunca pasa del precio.
 - **Estados del producto:** a la venta (necesita precio en todos sus formatos), solo regalo (puede ir sin precio) y desactivado.
 - **Nada se borra:** se desactiva. No se desactiva lo que usa un producto a la venta o un pack activo, y el error dice qué lo usa.
@@ -432,6 +432,7 @@ Las tiendas dejarán las plantillas de ventas de Sheets y apuntarán cada venta 
 - **Registro:** cada cambio, con quién y cuándo; los cambios de precio, con el anterior y el nuevo.
 - **No cambia nada de lo de hoy:** los productos del reparto, de las tiendas (`productos_tienda`) y de la lectura de Sheets siguen saliendo de la hoja.
 - **Revisión del propietario (14/12/2026, PR #57):** las tablas, como `compras` (nadie escribe; Administración puede leerlas). De acuerdo con las reglas concretadas en el PR: un formato no cambia de categoría; no se quita el precio de un formato que toma un producto a la venta; el complemento no va sin precio; a un pack desactivado no se le exigen formatos activos.
+- **Packs con cajas de producto fijo (T-0022 · Tarea 51, decisión del propietario del 15/12/2026; `CONTRATOS.md` §4.6 y §9.27):** cada caja de un pack es **«Cualquiera de la categoría»** (como hasta ahora) o **«Producto fijo»**, y se pueden mezclar en el mismo pack (por ejemplo, 2 × Forte; o una de Forte y otra cualquiera de Aceites y cremas). El producto fijo es de la categoría del formato y tiene ese formato activo; en un pack activo, además, está a la venta. **Mientras sea caja fija de un pack activo, el producto no se desactiva, no pasa a «Solo regalo», no cambia de categoría ni se le quita ese formato** (el error dice qué pack lo usa); con el pack desactivado, sí. En la tablet la caja fija sale con su producto y no se cambia por otra variedad; **si queda pendiente, se entrega solo con su producto** (respuesta del propietario, 15/12/2026). Una caja pendiente ya está pagada: se entrega siempre con el producto pedido aunque después se haya desactivado; en una «cualquiera», otra variedad solo si está a la venta (respuesta del propietario, PR #60). Los 6 packs precargados siguen con todas sus cajas «cualquiera». 🧪 Solo en pruebas.
 
 ### Ventas en la tablet (T-0021 · Tarea 49, decisión del propietario del 14/12/2026)
 Todas las tiendas (propias y franquicias) apuntarán cada venta en la tablet, con el catálogo de arriba. **El TPV sigue cobrando y dando el ticket** (lo fiscal); la tablet es lo operativo (`CONTRATOS.md` §9.27). 🧪 Solo en pruebas.
@@ -670,3 +671,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.85 | 14/12/2026 | §9 (T-0020 · Tarea 48, PR #57): el catálogo de venta de las tiendas pasa a la base de datos (categorías, formatos con precio, productos y packs), llevado por Administración desde el panel; precarga con los precios del propietario. Solo en pruebas. Cabecera al día (81 migraciones). |
 | 1.86 | 14/12/2026 | §9 (T-0021 · Tarea 49, PR #58): ventas en la tablet venta a venta (cajas, packs, regalos, Glovo, pendientes de entregar y anulaciones) y stock de cada tienda por producto y formato, detrás del ajuste por tienda `ventas_tienda_activa` (apagado en todas). Solo en pruebas. Cabecera al día (82 migraciones). Fila añadida en el PR #59. |
 | 1.87 | 14/12/2026 | §9 (T-0021 · Tarea 50, PR #59): recuento de cajas a ciegas en dos vueltas, cerrado con «Está todo contado»; el stock fijado al contar; al anular, solo vuelve lo movido después del recuento; cierre de caja cuadrado con la Z con los totales de la app; efectivo de la bolsa desde la app; apartado en el correo de las 21:45; el panel de cierres de caja trae tarjeta, coincide y motivo. Solo con ventas activas y solo en pruebas. Cabecera al día (84 migraciones). |
+| 1.88 | 15/12/2026 | §9 (T-0022 · Tarea 51, PR #60): packs con cajas de producto fijo («Cualquiera de la categoría» o «Producto fijo», mezclables); el producto fijo de un pack activo no se desactiva, no pasa a solo regalo, no cambia de categoría ni pierde ese formato; en la tablet, la caja fija solo con su producto, también al entregarla pendiente. Solo en pruebas. Cabecera al día (85 migraciones). |
