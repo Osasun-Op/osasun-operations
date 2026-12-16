@@ -1,6 +1,14 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.40 · **Fecha:** 15/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.41 · **Fecha:** 16/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.41 (T-0023 · parte A) — para Lovable (pantalla del operario y agente del panel): el recuento del almacén en la app, apagado hasta el cambio.** 🧪 = solo en pruebas. Todo va detrás del ajuste del almacén **`stock_almacen_activo`**, que está en `false`. **Con `false` nada cambia**: las tareas de recuento (12:45, 17:55 y 18:15) siguen como hoy (se cuenta en la hoja STOCK ALMACEN DIARIO y la app vuelve a leerla) y las dos funciones nuevas del operario dan `NO_AUTORIZADO` «El recuento del almacén en la app todavía no está activado.». Las pantallas se pueden hacer ya; se verán al activarlo (T-0025). Solo se añaden claves y funciones: lo de ahora sigue funcionando.
+> 1. **Operario, tarea de recuento (§3.23):** con el ajuste en `true`, la tarea de recuento (`contenido: "recuento"`) trae **`tarea.recuento`** con las líneas por categoría, **sin ninguna cifra** (a ciegas, una sola vuelta, sin comparar con nada). Primero **todas las cajas** (cada producto activo, a la venta o solo regalo, en cada formato activo, también las que están a 0) → **`guardar_recuento_almacen(id_cliente, tarea_id, "cajas", lineas)`**. Después **lo que se pesa**, en gramos (el granel de los productos con «Se pesa a granel» y, al final, «Materias primas») → **`guardar_recuento_almacen(id_cliente, tarea_id, "gramos", lineas)`**. Cada envío lleva **su propio `id_cliente`**. Al guardar lo último, la tarea queda hecha y la respuesta trae `tarea_activa`. **`recuento_almacen(tarea_id)`** da lo mismo que `tarea.recuento` (para recargar). La tarea tiene que estar empezada (`iniciar_tarea`).
+> 2. **`terminar_tarea`** (§3.3) de una tarea de recuento sin el recuento guardado: `ELEMENTOS_PENDIENTES` «Falta guardar el recuento (las cajas y lo que se pesa). Escribe el motivo para terminarla así.», con `pendientes` (cuántas líneas faltan). Como una lista sin terminar: con `motivo`, se termina.
+> 3. **Panel, «Catálogo» (§4.6):** en cada producto, la casilla **«Se pesa a granel»**. `catalogo_productos()` trae **`se_pesa_granel`** (`true`/`false`) en cada producto y `guardar_producto` recibe **`se_pesa_granel`**: sin mandarlo, se queda como estaba; al crear, `false`.
+> 4. **Panel, «Materias primas» (§4.7):** una lista nueva (nombre, orden, activa) con **`materias_primas()`** y **`guardar_materia_prima(id?, nombre?, orden?, activa?)`**: añadir, cambiar el nombre o el orden y **desactivar** (no se borran). Solo se cuentan a granel, en gramos.
+> 5. **Panel, último recuento (§4.7):** **`ultimo_recuento_almacen()`** da el último recuento del almacén con sus cifras (cajas y gramos, por categoría), quién y a qué hora. La vista del stock del almacén llega en la T-0024.
+> 6. **Errores:** ningún código nuevo. Los mensajes nuevos se enseñan tal cual (`DATOS_NO_VALIDOS`, con `faltan` si falta una línea; `ESTADO_NO_VALIDO`; `NO_ENCONTRADO`; `NO_AUTORIZADO`).
 
 > **Cambios en 1.40 (T-0022 · Tarea 51) — para Lovable (agente del panel y agente de tienda): packs con cajas de producto fijo.** 🧪 = solo en pruebas. Cada caja de un pack es **«Cualquiera de la categoría»** (como hasta ahora) o **«Producto fijo»**; se pueden mezclar en el mismo pack. Solo se añaden claves: lo de ahora sigue funcionando y los 6 packs precargados siguen con todas sus cajas «cualquiera».
 > 1. **Panel, «Catálogo» (§4.6):** en cada caja de un pack, un selector **«Cualquiera de la categoría» / «Producto fijo»** (con los productos de esa categoría que tienen ese formato). **`guardar_pack`** recibe las cajas como **`[{ formato_id, cantidad, producto_id }]`** (`producto_id` sin dar o `null` = cualquiera). **`catalogo_productos()`** trae en cada caja **`producto_id`** y **`producto`** (el nombre), `null` si es cualquiera: enseñarlo («Aceites y cremas unidad × 2 · Forte»). Errores nuevos (mostrar el mensaje tal cual): la misma caja dos veces, un producto de otra categoría o sin ese formato, un producto que no está a la venta en un pack activo; y, en **`guardar_producto`**, `ESTADO_NO_VALIDO` con `usado_por` al desactivar, pasar a «Solo regalo», cambiar de categoría o quitar el formato a un producto que es caja fija de un pack activo («No se puede desactivar «Forte»: lo usa el pack «2 Forte».»).
@@ -357,7 +365,9 @@
 | `crear_tarea_admin` · `cancelar_tarea` · `estado_actual` | BD | — | ✔ | ✅ Tarea 4 (🧪 Tarea 29: conflictos, §4.1) |
 | `historico_dia` · `historico_dias` | BD | — | ✔ | ✅ Tarea 13 |
 | `cierre` · `cierres_recientes` | BD | — | ✔ | ✅ Tarea 4 |
-| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51 |
+| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51; «Se pesa a granel», T-0023 · parte A |
+| `recuento_almacen` · `guardar_recuento_almacen` | BD | ✔ (con `stock_almacen_activo`) | — | 🧪 T-0023 · parte A (§3.23) |
+| `materias_primas` · `guardar_materia_prima` · `ultimo_recuento_almacen` | BD | — | ✔ | 🧪 T-0023 · parte A (§4.7) |
 | `generar_jornada` · `generar_cierre` · `enviar_correo` | Internas | — | — | ✅ |
 
 Tiendas (Tarea 27, §9; columna «Tienda» = la cuenta de cada tienda):
@@ -444,6 +454,7 @@ Lo que muestra el Chromebook (y el Pixel). Si la jornada de hoy no existe, la ge
   Orden: sin granel y atascados juntos, por tienda de recogida, de destino, producto y formato; la de Nacex, al final.
 - **Al recargar** la pantalla recupera de aquí todo lo abierto: `incidencias_abiertas` (número para «Cerrar incidencias»), `incidencia_en_curso` (la que tiene su tarea en curso, con `minutos`; `null` si no hay) y `problemas_abiertos` (con la tarea bloqueada; el siguiente paso es `problema_llamada` o `resolver_problema`).
 - `tarea.enlace` ✅ Tarea 22: el enlace de una compra por internet (tarea «Compra: …»); `null` en las demás.
+- `tarea.recuento` (T-0023 · parte A 🧪): solo en las tareas de recuento (`contenido: "recuento"`) y **solo con el ajuste `stock_almacen_activo` en `true`**: el recuento del almacén en la app (§3.23). Con `false` (como está), no viene: la tarea sigue como hoy.
 - `avisos` ✅ Tarea 22: los avisos de Administración abiertos de hoy (o de días pasados sin cerrar), para mostrarlos arriba de la pantalla. Se cierran con `cerrar_incidencia` (también están en `incidencias_abiertas()`). Lista vacía si no hay.
 - `tarea.aviso` (Tarea 30c 🧪): en «Revisa si toca envío…», los pedidos de cliente que esperan envío: «Hay 2 pedidos de cliente esperando envío a Gipuzkoa» (varios destinos, separados por « · »). `null` si no hay y en las demás tareas.
 - `siguiente`: una línea con lo que viene después. Si antes llega una tarea con hora, se anuncia esa con su hora.
@@ -466,6 +477,7 @@ Lo que muestra el Chromebook (y el Pixel). Si la jornada de hoy no existe, la ge
   - «Prepara el reparto» se cierra sola al guardarse un reparto (lo prepare quien lo prepare). Terminarla sin reparto exige `motivo`: si no, `MOTIVO_OBLIGATORIO`. ✅ Tarea 7 y 10
   - Con un pedido para recoger en tienda esperando, no se puede terminar sin reparto, ni con motivo: `PEDIDO_ESPERANDO_REPARTO` («Hay un pedido de cliente para recoger en Bilbao (Ane). Prepara el reparto, aunque sea solo con el pedido.»), con el pedido en `error.pedido` (§3.17). ✅ Tarea 14
   - Una tarea con lista se cierra sola cuando se termina su último elemento; no hace falta pulsar «Terminada».
+  - Con el recuento del almacén en la app (T-0023 · parte A 🧪, ajuste `stock_almacen_activo` en `true`), una tarea de recuento se cierra sola al guardar lo último (§3.23). Terminarla antes: `ELEMENTOS_PENDIENTES` «Falta guardar el recuento (las cajas y lo que se pesa). Escribe el motivo para terminarla así.», con `pendientes` (cuántas líneas faltan); con `motivo`, se termina.
 - **Salida (ambas):** `{ "tarea": {...}, "tarea_activa": {...} }` (la nueva respuesta de `tarea_activa`).
 
 ### 3.4 `anotar_motivo(tarea_id, motivo)` ✅
@@ -776,6 +788,40 @@ const { data } = await supabase.rpc("fin_turno_almacen", { confirmar: false });
 if (data.error?.codigo === "CONFIRMAR_FIN_DE_TURNO") { /* «Cerrar igualmente» → rpc con confirmar: true */ }
 ```
 
+### 3.23 Recuento del almacén en la app: `recuento_almacen(tarea_id)` · `guardar_recuento_almacen(id_cliente, tarea_id, parte, lineas)` 🧪 (T-0023 · parte A)
+Decisiones del propietario del 15 y el 16/12/2026. **Solo con el ajuste del almacén `stock_almacen_activo` en `true`; está en `false` hasta el cambio (T-0025).** Con `false`, las dos funciones dan `NO_AUTORIZADO` «El recuento del almacén en la app todavía no está activado.» y las tareas de recuento siguen como hoy. Solo el operario (Administración: `NO_AUTORIZADO`).
+- **Dónde:** en las tareas de recuento del operario (`contenido: "recuento"`: «Recuento» de las 12:45, el de las 17:55 si hay envío y el de las 18:15). Al abrir la tarea, `tarea.recuento` (§3.2) ya trae las líneas; `recuento_almacen(tarea_id)` → `{ recuento }` da lo mismo (para recargar). La tarea tiene que estar **en curso** (`iniciar_tarea`) para guardar.
+- **Qué se cuenta, en este orden** (una sola vuelta, **a ciegas**: ninguna cifra, nada con qué comparar; lo contado es el stock):
+  1. **Cajas:** cada producto activo (a la venta o solo regalo) en cada formato activo, **también a 0**, por categoría y en el orden del catálogo. Número entero de 0 a 9999.
+  2. **Lo que se pesa, en gramos:** el granel de cada producto activo con **«Se pesa a granel»** (§4.6), por categoría, y **al final «Materias primas»** (las activas, §4.7). De 0 en adelante, con dos decimales como mucho.
+- **`recuento`:**
+```
+{ tarea_id, estado: "cajas" | "gramos" | "cerrado", lineas_cajas, lineas_gramos,
+  cajas: [ { categoria, lineas: [ { producto_id, formato_id, producto, formato, texto } ] } ],
+  gramos: [ { categoria, lineas: [ { tipo: "granel" | "materia_prima", producto_id, materia_prima_id, texto } ] } ],
+  cajas_en, gramos_en }
+```
+  - `estado`: `"cajas"` (toca contar las cajas), `"gramos"` (cajas guardadas; toca lo que se pesa) o `"cerrado"` (todo guardado).
+  - `cajas` y `gramos` traen **lo que queda por contar** (vacío lo ya guardado). `lineas_cajas` y `lineas_gramos`, cuántas son. El último grupo de `gramos` es «Materias primas».
+  - `texto`: lo que se enseña en cada línea («Lemoncello 4g», «Lemoncello», «Distillate»). Un hueco por línea para escribir la cifra.
+- **`guardar_recuento_almacen({ id_cliente, tarea_id, parte, lineas })`**, en **dos envíos**, cada uno con **su propio `id_cliente`** (si se corta a mitad, las cajas no se pierden):
+  - `parte: "cajas"`, `lineas: [{ producto_id, formato_id, cajas }]`, **todas** las líneas de cajas.
+  - después, `parte: "gramos"`, `lineas: [{ producto_id, gramos }]` para el granel y `[{ materia_prima_id, gramos }]` para las materias primas, **todas**.
+  - **Salida:** `{ recuento, ya_guardado, tarea, tarea_activa }`. Al guardar lo último, la tarea queda **hecha** (resultado «Recuento en la app: N líneas de cajas y M de gramos») y `tarea_activa` trae lo siguiente. Si no hay nada que pesar, las cajas ya lo cierran.
+  - **Reintentar con el mismo `id_cliente`** no guarda otra vez: devuelve lo mismo con `ya_guardado: true`.
+- **Errores** (mensaje tal cual):
+  - `DATOS_NO_VALIDOS`: «Falta el id_cliente del recuento.», «Ese id_cliente ya se ha usado.», «La parte del recuento es «cajas» o «gramos».», «El recuento tiene que ser una lista de líneas.», «Cada línea lleva el producto, el formato y las cajas contadas (de 0 a 9999).», «Cada línea lleva el producto o la materia prima y los gramos (de 0 en adelante, con dos decimales como mucho).», «Hay líneas repetidas.», «Faltan por contar: Lemoncello 4g, ….» / «Faltan por pesar: ….» (con **`faltan`**, por categoría como `cajas`/`gramos`), «Hay líneas que no están en el recuento: vuelve a abrirlo.» (el catálogo ha cambiado: volver a pedir `recuento_almacen`).
+  - `ESTADO_NO_VALIDO`: «Empieza primero la tarea.», «Primero las cajas: guárdalas y después lo que se pesa.», «Las cajas ya están guardadas: ahora lo que se pesa.», «El recuento ya está guardado.».
+  - `NO_ENCONTRADO` «Esa tarea no existe.» (no es suya o no es de recuento) y `NO_AUTORIZADO`.
+- **Terminar sin guardar:** `terminar_tarea` sin `motivo` → `ELEMENTOS_PENDIENTES` (§3.3); con `motivo`, se termina.
+- **Ejemplo:**
+```js
+const r1 = await supabase.rpc("guardar_recuento_almacen", { id_cliente: crypto.randomUUID(), tarea_id, parte: "cajas", lineas: cajas });
+// r1.data.recuento.estado === "gramos" → la pantalla de lo que se pesa
+const r2 = await supabase.rpc("guardar_recuento_almacen", { id_cliente: crypto.randomUUID(), tarea_id, parte: "gramos", lineas: gramos });
+// r2.data.tarea.estado === "hecha"; r2.data.tarea_activa → lo siguiente
+```
+
 ## 4. Administración ✅ (Tarea 4)
 
 ### 4.1 `crear_tarea_admin` ✅
@@ -867,7 +913,7 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 ```
 { categorias: [ { id, nombre, orden, activa,
     formatos: [ { id, nombre, precio, precio_complemento, orden, activo } ],
-    productos: [ { id, nombre, estado, orden,
+    productos: [ { id, nombre, estado, orden, se_pesa_granel,
       formatos: [ { formato_id, nombre, precio_propio, precio_complemento_propio, precio, precio_complemento, activo } ] } ] } ],
   packs: [ { id, nombre, precio, orden, activo,
     cajas: [ { formato_id, categoria, formato, cantidad, producto_id, producto } ] } ] }
@@ -875,6 +921,7 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 - Todo, incluido lo desactivado, en su `orden` (y por nombre a igual orden). Los formatos de cada producto, en el orden de los formatos de su categoría.
 - En los formatos de un producto, **`precio` y `precio_complemento` son los que valen**: el propio si lo tiene (`precio_propio`, `precio_complemento_propio`) y, si no, el del formato de la categoría. Cada uno por separado: un producto puede tener precio propio y el complemento de la categoría. `activo: false` = el formato se quitó del producto (sigue ahí con sus precios propios, por si vuelve).
 - `estado` del producto: `"venta"` (a la venta), `"regalo"` (solo regalo) o `"desactivado"`.
+- **`se_pesa_granel`** (T-0023 · parte A 🧪): la casilla **«Se pesa a granel»**. Si es `true`, en el recuento del almacén su granel se cuenta en gramos, además de sus cajas (§3.23).
 - Las cajas de un pack llevan la categoría y el formato. **`producto_id` y `producto` (el nombre)** (T-0022 · Tarea 51 🧪): si la caja es de **producto fijo**, ese producto; si es **«cualquiera de la categoría»**, `null` y la variedad la elige la tienda al vender.
 
 **`guardar_categoria(id?, nombre, orden?, activa?)`**
@@ -887,7 +934,8 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 - **No se desactiva** si lo usa un producto a la venta o un pack activo (mismo error que arriba: «… el formato «4g»: lo usa el pack «Pack invernadero» y 2 más.»).
 - **No se le quita el precio** si un producto a la venta lo toma de aquí (sin precio propio): «No se puede quitar el precio: «X» está a la venta y no tiene precio propio en 10g. Pon precio a «X» o márcalo como Solo regalo.»
 
-**`guardar_producto(id?, categoria_id, nombre, estado, formatos, orden?)`**
+**`guardar_producto(id?, categoria_id, nombre, estado, formatos, orden?, se_pesa_granel?)`**
+- **`se_pesa_granel`** (T-0023 · parte A 🧪): `true`/`false`. Sin mandarlo (o `null`), se queda como estaba; al crear, `false`. El registro guarda el de antes y el nuevo.
 - `formatos`: `[{ formato_id, precio?, precio_complemento? }]`; `precio` o `precio_complemento` sin dar o `null` = el de la categoría. **La lista sustituye a la anterior**: el formato que no viene se desactiva (no se borra) y, si vuelve, se reactiva. Sin lista = lista vacía.
 - Solo formatos **de su categoría**: «El formato «4g» no es de Prueba: un producto solo lleva formatos de su categoría.» El mismo formato dos veces, error.
 - **A la venta** necesita al menos un formato, precio en todos (propio o de la categoría), formatos activos y la categoría activa: «Pon precio a «X» en 10g o márcalo como Solo regalo.» / «Elige al menos un formato con precio para «X» o márcalo como Solo regalo.» **Solo regalo** y **desactivado** pueden ir sin precio.
@@ -903,6 +951,28 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 **Errores:** los de arriba, `NO_ENCONTRADO` (el `id`, la categoría o un formato no existen) y `NO_AUTORIZADO`.
 
 **Precarga (en pruebas):** Exterior (3g 10 € · 10g 25 €), Invernadero (4g 18 € · 10g 37 €), High tech (4g 22 € · 10g 47 €), CBDX (2g 13 €, complemento 10 € · 4g 26 € · 10g 57 €), Aceites y cremas (unidad, sin precio), Vapers (unidad 40 €), Otros (unidad, sin precio); packs: Pack invernadero (Invernadero 4g + 10g, 50 €), Pack high tech (High tech 4g + 10g, 65 €), Pack CBDX (CBDX 4g + 10g, 80 €), Pack mixto (1 Invernadero 4g + 2 High tech 4g, 50 €), Pack mixto CBDX (Invernadero 4g + High tech 4g + CBDX 4g, 54 €), 2 vapers (2 Vapers unidad, 59 €). Sin productos: los da de alta Administración.
+
+### 4.7 Materias primas y último recuento del almacén 🧪 (T-0023 · parte A)
+Decisiones del propietario del 15 y el 16/12/2026. **Solo Administración** (el operario y las tiendas: `NO_AUTORIZADO`). No dependen del ajuste `stock_almacen_activo`: la lista se puede preparar ya.
+
+**`materias_primas()`** → `{ materias_primas: [ { id, nombre, orden, activa } ] }`, todas (también las desactivadas), por `orden` y nombre. Solo se cuentan a granel, en gramos, al final del recuento del almacén (§3.23). En pruebas: Distillate y CBDX.
+
+**`guardar_materia_prima(id?, nombre?, orden?, activa?)`** → lo mismo que `materias_primas()`, ya actualizado.
+- Sin `id`, añade: `nombre` obligatorio; sin `orden`, al final (de 10 en 10); activa.
+- Con `id`, cambia lo que se manda (lo que no, se queda). **Quitar = `activa: false`**: no se borran.
+- Nombres como en el catálogo (§4.6): sin los espacios de los extremos y comparados sin mayúsculas ni espacios.
+- **Errores:** `DATOS_NO_VALIDOS` «Escribe el nombre de la materia prima.» / «Ya hay una materia prima con ese nombre.»; `NO_ENCONTRADO` «Esa materia prima no está en la lista.».
+- Cada cambio queda en el registro (quién y cuándo, con el nombre y el estado de antes).
+
+**`ultimo_recuento_almacen()`** → el último recuento del almacén, con sus cifras:
+```
+{ recuento: { id, fecha, tarea_id, tarea, estado: "gramos" | "cerrado", cajas_en, gramos_en, por } | null,
+  cajas: [ { categoria, lineas: [ { producto_id, formato_id, producto, formato, texto, cajas } ] } ],
+  gramos: [ { categoria, lineas: [ { tipo, producto_id, materia_prima_id, texto, gramos } ] } ] }
+```
+- `estado: "gramos"` = solo se guardaron las cajas (la tarea se terminó con motivo o sigue a medias); `gramos` viene vacío.
+- `por`: el nombre de quien lo hizo. Sin recuentos: `recuento: null` y listas vacías.
+- **Lo contado es el stock del almacén desde ese momento** (cada línea, desde su hora). La vista del stock con lo que pasa después (producción y salidas) es la T-0024.
 
 ## 5. Internas (no las llaman las pantallas)
 
