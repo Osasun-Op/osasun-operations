@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.88 · **Fecha:** 15/12/2026 · **Estado:**
-- **Almacén:** en uso real en el entorno de pruebas.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (85 migraciones; la última, los packs con cajas de producto fijo, T-0022 · Tarea 51, PR #60; antes, el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+**Versión:** 1.89 · **Fecha:** 16/12/2026 · **Estado:**
+- **Almacén:** en uso real en el entorno de pruebas. El recuento del almacén en la app (T-0023 · parte A, PR #62) está hecho pero apagado (`stock_almacen_activo` en false): se sigue contando en la hoja.
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (86 migraciones; la última, el recuento del almacén en la app, apagado, T-0023 · parte A, PR #62; antes, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -454,6 +454,17 @@ Solo en las tiendas con `ventas_tienda_activa` (propias y franquicias); con el a
 - **«Recibe la bolsa»:** el efectivo esperado sale de las ventas en efectivo de la app.
 - **Correo de las 21:45:** un apartado por tienda con ventas activas, con el recuento (sin hacer, sin diferencias o las diferencias línea a línea) y el cierre de caja (coincide, no coincide con su porqué, o sin hacer).
 
+### Recuento del almacén en la app (T-0023 · parte A, decisiones del propietario del 15 y el 16/12/2026)
+El almacén dejará de contar en la hoja STOCK ALMACEN DIARIO y contará en la app (`CONTRATOS.md` §3.23 y §4.7). 🧪 Solo en pruebas.
+- **Ajuste del almacén `stock_almacen_activo`** (configuración con el centro del almacén; `false`). **Con `false` nada cambia:** las tareas de recuento (12:45, 17:55 y 18:15) siguen como hoy y la app vuelve a leer la hoja al marcarlas (R1c). No se pone en `true` antes del cambio (T-0025).
+- **Qué se cuenta:** los productos del catálogo y las materias primas. **Primero las cajas:** cada producto activo (a la venta o solo regalo) en cada formato activo, **también a 0**, por categoría y en el orden del catálogo. **Después, en gramos:** el granel de los productos marcados **«Se pesa a granel»** y, al final, **las materias primas**.
+- **A ciegas y en una sola vuelta:** no enseña ninguna cifra ni compara con nada. **Lo contado pasa a ser el stock del almacén** en ese momento (cada línea, desde su hora). Lo que pasa después (producción y salidas) se suma en la T-0024.
+- **Dos envíos** (propuesta del agente, en el PR #62): las cajas y después los gramos, cada uno con su `id_cliente`, para no perder las cajas si se corta. La tarea tiene que estar empezada; queda hecha al guardar lo último. Terminarla sin guardar pide un motivo, como una lista sin terminar.
+- **«Se pesa a granel»:** una casilla por producto en el «Catálogo» del panel. En pruebas, «sí» en todos los de Exterior, Invernadero, Hash CBD, CBDX y Flores Indoor, y en Txabako 20gr y Krush 20gr; los demás, «no». Temple Balls y Gelato Dry son productos distintos.
+- **Materias primas:** lista aparte (nombre, orden, activa), solo granel en gramos; el panel las lee y las guarda; se desactivan, no se borran. En pruebas: Distillate y CBDX.
+- **Limpieza en pruebas (16/12/2026):** borrados «Motxi» y «Yuz» de Hash CBD (desactivados, sin ventas, packs, stock ni recuentos) y sus formatos.
+- **No cambia:** lo que lee la hoja (almacén ahora, PRINCIPAL, `servidor_guardar_stock`), los repartos, los envíos ni la producción y su cálculo.
+
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
 - La pestaña real es **«STOCK ALMACEN DIARIO»**, sin tilde, y **no registra fecha**. Afecta a la verificación del recuento (R5, V1.1); se resolverá al llegar a la V1.1. En este documento, «STOCK ALMACÉN DIARIO» se refiere a esa pestaña.
@@ -672,3 +683,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.86 | 14/12/2026 | §9 (T-0021 · Tarea 49, PR #58): ventas en la tablet venta a venta (cajas, packs, regalos, Glovo, pendientes de entregar y anulaciones) y stock de cada tienda por producto y formato, detrás del ajuste por tienda `ventas_tienda_activa` (apagado en todas). Solo en pruebas. Cabecera al día (82 migraciones). Fila añadida en el PR #59. |
 | 1.87 | 14/12/2026 | §9 (T-0021 · Tarea 50, PR #59): recuento de cajas a ciegas en dos vueltas, cerrado con «Está todo contado»; el stock fijado al contar; al anular, solo vuelve lo movido después del recuento; cierre de caja cuadrado con la Z con los totales de la app; efectivo de la bolsa desde la app; apartado en el correo de las 21:45; el panel de cierres de caja trae tarjeta, coincide y motivo. Solo con ventas activas y solo en pruebas. Cabecera al día (84 migraciones). |
 | 1.88 | 15/12/2026 | §9 (T-0022 · Tarea 51, PR #60): packs con cajas de producto fijo («Cualquiera de la categoría» o «Producto fijo», mezclables); el producto fijo de un pack activo no se desactiva, no pasa a solo regalo, no cambia de categoría ni pierde ese formato; en la tablet, la caja fija solo con su producto, también al entregarla pendiente. Solo en pruebas. Cabecera al día (85 migraciones). |
+| 1.89 | 16/12/2026 | §9 (T-0023 · parte A, PR #62): recuento del almacén en la app (cajas y después gramos, a ciegas, una sola vuelta; lo contado es el stock), marca «Se pesa a granel» en el catálogo y lista de materias primas, todo detrás del ajuste `stock_almacen_activo` (apagado). En pruebas, las marcas de granel, Distillate y CBDX, y borrados Motxi y Yuz. Solo en pruebas. Cabecera al día (86 migraciones). |

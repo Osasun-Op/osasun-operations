@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.90 · **Fecha:** 16/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.91 · **Fecha:** 16/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,30 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0022 · Tarea 51 (packs con cajas de producto fijo) está en el PR #60, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0023 · parte A (recuento del almacén en la app, apagado) está en el PR #62, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0023 · PARTE A (fusionada en el PR #62; solo en pruebas, producción espera): stock del almacén, el recuento del operario en la app (apagado hasta el cambio), en pruebas
+
+**Contexto:** decisiones del propietario (15 y 16/12/2026), confirmadas el 16/12 («hazlo sin pedir autorización paso a paso»). El ticket `claude/tickets/T-0023.md` está en el proyecto de Claude, no en el repositorio: trabajé con el mensaje del encargo. Todo detrás del ajuste del almacén `stock_almacen_activo` (false): con false nada cambia, tampoco las tareas de recuento.
+- **Recuento:** productos del catálogo y materias primas. Primero las cajas (cada producto activo, venta o regalo, en cada formato activo, también a 0, por categoría y en el orden del catálogo); después, en gramos, el granel de los productos con «Se pesa a granel» y al final las materias primas. A ciegas, una vuelta; lo contado es el stock.
+- **Marca «Se pesa a granel»** en `guardar_producto` y `catalogo_productos`. **Materias primas:** lista nueva (nombre, orden, activa), solo granel; el panel lee y guarda; desactivar, no borrar.
+- **Datos de pruebas** (sin migración, con `execute_sql`): marcas de granel, Distillate y CBDX, y borrar Motxi y Yuz de Hash CBD con sus formatos.
+
+**Lo hecho:**
+1. **Migración `20261216100012_recuento_almacen`:**
+   - el ajuste `stock_almacen_activo` (false, con el centro del almacén), `catalogo_productos.se_pesa_granel` y las tablas `materias_primas`, `recuentos_almacen` y `recuento_almacen_lineas` (solo lectura para Administración);
+   - las ayudas `motor.lineas_almacen_cajas`/`_gramos`, `grupos_almacen_cajas`/`_gramos`, `recuento_almacen_json` y `stock_almacen_contado` (lo último contado por línea, para la T-0024);
+   - las funciones `recuento_almacen` y `guardar_recuento_almacen` (operario, en dos envíos con su `id_cliente`), y `materias_primas`, `guardar_materia_prima` y `ultimo_recuento_almacen` (Administración).
+2. **Funciones rehechas**, marcadas «T-0023 · parte A» y comprobadas con `scripts/comparar_funciones.py` (no pierden nada):
+   - `tarea_json`: la clave `recuento` en las tareas de recuento, solo con el ajuste en true;
+   - `terminar_tarea_de`: con el ajuste en true, sin el recuento guardado pide motivo (`ELEMENTOS_PENDIENTES`);
+   - `catalogo_productos_de`: `se_pesa_granel`;
+   - `guardar_producto_de`, `api_guardar_producto` y `public.guardar_producto`: un parámetro más, `se_pesa_granel` (null = como estaba).
+3. **Pruebas:** la 56 es nueva (73 comprobaciones; en pruebas, envuelta, 73 OK sin guardar nada). Suite local con la migración: todo bien salvo la 17 y la 37, que fallan también sin ella por la fecha.
+
+**Entrega:** PR **«T-0023 · parte A — Stock del almacén: el recuento del operario en la app (apagado hasta el cambio)»** (#62). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1218,3 +1241,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.88 | 14/12/2026 | T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), fusionada en el PR #59. |
 | 1.89 | 15/12/2026 | T-0022 · Tarea 51 (packs con cajas de producto fijo), fusionada en el PR #60. |
 | 1.90 | 16/12/2026 | §4: norma del propietario, una tarea confirmada no se pide paso a paso en Supabase (T-0021, fin de la prueba en Portugalete). |
+| 1.91 | 16/12/2026 | T-0023 · parte A (recuento del almacén en la app, apagado hasta el cambio), fusionada en el PR #62. |
