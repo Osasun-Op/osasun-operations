@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.89 · **Fecha:** 15/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.90 · **Fecha:** 16/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -43,6 +43,7 @@ Respondes al **coordinador**. El propietario aprueba. No tomas decisiones de neg
 - **Lo más sencillo que funcione.** Nada de arquitecturas por anticipación.
 - Si falta un dato, **lo preguntas**; no lo supones. Lista las preguntas al final de tu entrega.
 - Tus resúmenes de entrega van **en lenguaje de negocio**: qué has hecho, qué cambia, qué riesgo hay y qué decisión se necesita.
+- **Tarea confirmada, sin pedir permiso paso a paso** (norma del propietario, 16/12/2026): una vez que una tarea está confirmada, no le pides autorización para cada paso en Supabase dentro de lo confirmado. Lo haces y lo explicas al terminar. Solo preguntas si algo se sale de lo confirmado o falla. No cambia lo demás: producción, solo con su aprobación expresa, y fusionar un PR, solo con su «sí» a ese PR.
 
 - **Pruebas mientras las tiendas trabajan en el proyecto de pruebas** (decisión del propietario, 18/11/2026, en la revisión del PR #50): en pruebas solo se pasa **la prueba nueva de cada cambio**, sin dejar datos y sin bloquear lo que se está usando (nada que borre o cambie datos reales ni que retenga filas que usan la app de las tiendas o el panel mientras dura). **La suite entera, en la base local** (creada solo con las migraciones del repositorio y `seed_pruebas.sql`, con la imitación mínima de Supabase de `supabase/tests/LEEME.md`). Motivo: el 18/11 a las 11:15, la prueba 36 pasada en pruebas bloqueó dos llamadas del panel (dos errores 500).
 
@@ -1216,3 +1217,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.87 | 14/12/2026 | T-0021 · Tarea 49 (ventas en la tablet: venta a venta, mis ventas, pendientes y anulaciones), fusionada en el PR #58. |
 | 1.88 | 14/12/2026 | T-0021 · Tarea 50 (recuento de cajas y cierre de caja con los totales de la app), fusionada en el PR #59. |
 | 1.89 | 15/12/2026 | T-0022 · Tarea 51 (packs con cajas de producto fijo), fusionada en el PR #60. |
+| 1.90 | 16/12/2026 | §4: norma del propietario, una tarea confirmada no se pide paso a paso en Supabase (T-0021, fin de la prueba en Portugalete). |
