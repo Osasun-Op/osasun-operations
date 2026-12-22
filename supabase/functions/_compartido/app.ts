@@ -19,7 +19,9 @@ export interface DatosApp {
     granel: Numero;
     total: Numero;
     necesidad: Numero;
-    formatos: { formato: string; gramos: Numero; almacen: Numero; consumo: Numero; tiendas: Record<string, number> }[];
+    formatos: {
+      formato: string; gramos: Numero; almacen: Numero; consumo: Numero; tiendas: Record<string, number>; en_camino?: number;
+    }[];
   }[];
   materias_primas?: { nombre: string; gramos: Numero; necesidad: Numero }[];
   conteo?: {
@@ -28,7 +30,9 @@ export interface DatosApp {
     por_categoria: boolean;
     formato: string;
     consumo: Numero;
-    cajas: Numero;
+    cajas: Numero;          // las del almacén
+    total?: Numero;         // almacén + tiendas + en camino
+    contador?: Numero;      // total − una semana de ventas (como «CAJAS TOTALES HECHAS»)
     variedades?: { producto: string }[];
   }[];
   excluidos?: { producto: string; formato: string; motivo: string }[];
@@ -76,7 +80,9 @@ export function hojaDeApp(a: DatosApp): DatosHoja {
     }
     return {
       grupo: c.categoria, producto: c.producto, formato: c.formato,
-      contador: textoApp(c.cajas), consumo: textoApp(c.consumo), orden: i + 1,
+      // R3 como la hoja (propietario, 22/12/2026): el contador es lo de todas partes menos una semana de ventas.
+      contador: textoApp(c.contador), consumo: textoApp(c.consumo), orden: i + 1,
+      ...(c.total === null || c.total === undefined ? {} : { total: textoApp(c.total) }),
     };
   });
   return {

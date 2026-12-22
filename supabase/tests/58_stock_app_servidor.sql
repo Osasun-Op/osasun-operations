@@ -7,7 +7,7 @@
 --   - con el ajuste en true: la producción a mano (suma cajas y resta granel), servidor_stock_app (productos con el
 --     stock del almacén y de las tiendas, consumo de 4 semanas, lo que hay en total y la necesidad de R4 en gramos,
 --     materias primas con su necesidad, las líneas del +35 % y las exclusiones con los nombres del catálogo), almacén
---     ahora, lo que va de camino a las tiendas (duda 3 del PR #64) y el «coge / haz» de un pedido con el stock de la app;
+--     ahora, lo que va de camino a las tiendas y el contador del +35 % como la hoja (dudas del PR #64) y el «coge / haz» de un pedido con el stock de la app;
 --   - permisos.
 -- Transacción deshecha.
 
@@ -282,6 +282,14 @@ begin
                  where c ->> 'producto' = 'Prueba58 Flor' and (c ->> 'por_categoria')::boolean
                    and jsonb_array_length(c -> 'variedades') = 2),
     (select jsonb_agg(c) from jsonb_array_elements(j -> 'conteo') c where c ->> 'producto' like 'Prueba58%')::text);
+  -- R3 como la hoja (propietario, 22/12/2026): contador = almacén + tiendas + en camino − una semana de ventas.
+  perform pg_temp.comprobar('El contador del +35 % como la hoja: Hash Uno 4 gr, 11 + 1 en la tienda = 12, menos 2 a la semana → +10; Flor, 0',
+    exists (select 1 from jsonb_array_elements(j -> 'conteo') c
+             where c ->> 'producto' = 'Prueba58 Hash Uno' and c ->> 'formato' = '4 gr'
+               and (c ->> 'total')::numeric = 12 and (c ->> 'contador')::numeric = 10)
+    and exists (select 1 from jsonb_array_elements(j -> 'conteo') c
+                 where c ->> 'producto' = 'Prueba58 Flor' and (c ->> 'total')::numeric = 0 and (c ->> 'contador')::numeric = 0),
+    (select jsonb_agg(c) from jsonb_array_elements(j -> 'conteo') c where c ->> 'producto' like 'Prueba58%')::text);
   perform pg_temp.comprobar('Las exclusiones con los nombres del catálogo: «PRUEBA58 EXCL» 4g → Hash Dos 4 gr; la categoría Flor → sus productos, con y sin formato',
     j -> 'excluidos' @> '[{"producto": "Prueba58 Hash Dos", "formato": "4 gr", "motivo": "Excluido"},
                           {"producto": "Prueba58 Flor A", "formato": "", "motivo": "Por categoría"},
@@ -326,6 +334,11 @@ begin
     and (pg_temp.formato(j, 'Prueba58 Hash Uno', '4 gr') ->> 'almacen')::numeric = 9
     and (pg_temp.producto(j, 'Prueba58 Hash Uno') ->> 'total')::numeric = 148,
     pg_temp.producto(j, 'Prueba58 Hash Uno')::text);
+  perform pg_temp.comprobar('… y en el contador del +35 %: 9 en el almacén + 1 en la tienda + 2 en camino − 2 → +10 (no cambia al mandarlas)',
+    exists (select 1 from jsonb_array_elements(j -> 'conteo') c
+             where c ->> 'producto' = 'Prueba58 Hash Uno' and c ->> 'formato' = '4 gr'
+               and (c ->> 'cajas')::numeric = 9 and (c ->> 'total')::numeric = 12 and (c ->> 'contador')::numeric = 10),
+    (select jsonb_agg(c) from jsonb_array_elements(j -> 'conteo') c where c ->> 'producto' = 'Prueba58 Hash Uno')::text);
   -- La tienda recuenta esa línea a las 10:30 (después de las bolsas): ya no va de camino.
   insert into public.tareas (jornada_id, clave, origen, titulo, obligatoria, estado, disponible_desde, orden)
   select t.jornada_id, 'prueba58_recuento_tienda', 'administracion', 'Recuento de tienda de prueba', false, 'hecha',

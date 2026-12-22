@@ -40,6 +40,7 @@ export interface Conteo {
   contador: string;          // «CAJAS TOTALES HECHAS» (hechas − consumo)
   consumo: string;           // «CONSUMO CAJAS SEMANAL»
   orden: number;             // columna de grupo y fila (empates de R3)
+  total?: string;            // con la app: las cajas de todas partes (almacén + tiendas + en camino), para la frase
 }
 
 export interface DatosHoja {

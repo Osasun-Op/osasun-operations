@@ -33,12 +33,13 @@ export const APP: DatosApp = {
   ],
   materias_primas: [{ nombre: "Distillate", gramos: 400, necesidad: 250 }],
   conteo: [
-    { producto: "Hash Uno", categoria: "Hash CBD", por_categoria: false, formato: "4 gr", consumo: 41.75, cajas: 11 },
-    { producto: "Hash Uno", categoria: "Hash CBD", por_categoria: false, formato: "10 gr", consumo: 2, cajas: 2 },
-    { producto: "Hash Dos", categoria: "Hash CBD", por_categoria: false, formato: "4 gr", consumo: 2.5, cajas: 0 },
-    { producto: "Invernadero", categoria: "Invernadero", por_categoria: true, formato: "4 gr", consumo: 3, cajas: 0,
+    { producto: "Hash Uno", categoria: "Hash CBD", por_categoria: false, formato: "4 gr", consumo: 41.75, cajas: 11,
+      total: 14, contador: 14 - 41.75 },
+    { producto: "Hash Uno", categoria: "Hash CBD", por_categoria: false, formato: "10 gr", consumo: 2, cajas: 2, total: 3, contador: 1 },
+    { producto: "Hash Dos", categoria: "Hash CBD", por_categoria: false, formato: "4 gr", consumo: 2.5, cajas: 0, total: 2, contador: -0.5 },
+    { producto: "Invernadero", categoria: "Invernadero", por_categoria: true, formato: "4 gr", consumo: 3, cajas: 0, total: 0, contador: -3,
       variedades: [{ producto: "Lemon" }, { producto: "Haze" }] },
-    { producto: "Minis", categoria: "Exterior", por_categoria: false, formato: "10 gr", consumo: 3, cajas: 1 },
+    { producto: "Minis", categoria: "Exterior", por_categoria: false, formato: "10 gr", consumo: 3, cajas: 1, total: 1, contador: -2 },
   ],
   excluidos: [{ producto: "Minis", formato: "10 gr", motivo: "Minis: fuera de la regla del +35 %" },
               { producto: "Minis", formato: "", motivo: "Minis: fuera de la regla del +35 %" }],
@@ -59,22 +60,24 @@ Deno.test("AP-02 hojaDeApp: productos con los nombres del catálogo, cajas del a
   assertEquals(d.categorias["HASHUNO"], "Hash CBD");
   assertEquals(d.rotan, { INVERNADERO: ["Lemon", "Haze"] });
   assertEquals(d.conteo.map((c) => [c.producto, c.formato, c.contador, c.consumo]), [
-    ["Hash Uno", "4 gr", "11", "41.75"], ["Hash Uno", "10 gr", "2", "2"], ["Hash Dos", "4 gr", "0", "2.5"],
-    ["Invernadero", "4 gr", "0", "3"], ["Minis", "10 gr", "1", "3"]]);
+    ["Hash Uno", "4 gr", "-27.75", "41.75"], ["Hash Uno", "10 gr", "1", "2"], ["Hash Dos", "4 gr", "-0.5", "2.5"],
+    ["Invernadero", "4 gr", "-3", "3"], ["Minis", "10 gr", "-2", "3"]]);
+  assertEquals(d.conteo[0].total, "14");
 });
 
-Deno.test("AP-03 R3 con la app: Hash Uno 4 gr, 41,75 a la semana y 11 en el almacén → 4 cajas (la fórmula de siempre)", () => {
+Deno.test("AP-03 R3 con la app, como la hoja: Hash Uno 4 gr, 41,75 a la semana y 14 en todas partes (11 + 3) → contador −27,75 → 43 cajas", () => {
   const d = hojaDeApp(APP);
   const r = calcularStock(d, { porcentaje: 35, excluidos: excluidosDe(d, []) });
   const hash = r.lista.find((e) => e.producto === "Hash Uno" && e.formato === "4 gr")!;
-  assertEquals([hash.cajas, hash.categoria], [4, "Hash CBD"]);
-  assertEquals(hash.motivo, "Se venden 41,75 cajas a la semana. Tienes +11 y el objetivo es +15. Haz 4.");
+  assertEquals([hash.cajas, hash.categoria], [43, "Hash CBD"]);
+  assertEquals(hash.motivo, "Se venden 41,75 cajas a la semana. Tienes -27,75 (hay 14 entre el almacén, las tiendas y lo que " +
+    "va de camino, menos una semana de ventas) y el objetivo es +15. Haz 43.");
 });
 
 Deno.test("AP-04 R3 con la app: la categoría que se produce por categoría, con su nombre y solo las variedades con granel", () => {
   const r = calcularStock(hojaDeApp(APP), { porcentaje: 35, excluidos: [] });
   const inv = r.lista.find((e) => e.producto === "Invernadero")!;
-  assertEquals([inv.cajas, inv.categoria, inv.variedades], [2, "Invernadero", [{ nombre: "Lemon", granel: "300" }]]);
+  assertEquals([inv.cajas, inv.categoria, inv.variedades], [5, "Invernadero", [{ nombre: "Lemon", granel: "300" }]]);
 });
 
 Deno.test("AP-05 R3 con la app: sin granel no se produce (falta), y las exclusiones van con los nombres del catálogo", () => {
@@ -86,7 +89,7 @@ Deno.test("AP-05 R3 con la app: sin granel no se produce (falta), y las exclusio
 });
 
 Deno.test("AP-06 R3 con la app: una línea sin recuento no se calcula; el aviso habla de la app", () => {
-  const app: DatosApp = { ...APP, conteo: [{ ...APP.conteo![0], cajas: null }] };
+  const app: DatosApp = { ...APP, conteo: [{ ...APP.conteo![0], cajas: null, total: null, contador: null }] };
   const r = calcularStock(hojaDeApp(app), { porcentaje: 35, excluidos: [] });
   assertEquals(r.avisos, ["No puedo calcular Hash Uno 4 gr: todavía no tiene recuento en la app."]);
 });

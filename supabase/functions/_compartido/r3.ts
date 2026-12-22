@@ -147,7 +147,9 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
     const objetivo = divisionArriba(Math.max(cfg.porcentaje * consumo100, 0), 10000);
     const signo = contador100 >= 0 ? "+" : "";
     let motivo = `Se venden ${textoNumero(consumo100)} cajas a la semana. Tienes ${signo}${textoNumero(contador100)}` +
-      explicacion(ajuste) + ` y el objetivo es +${objetivo}. Haz ${cajas}.`;
+      explicacion(ajuste) + (app && c.total !== undefined
+        ? ` (hay ${textoNumero(centesimas(c.total) ?? 0)} entre el almacén, las tiendas y lo que va de camino, menos una semana de ventas)`
+        : "") + ` y el objetivo es +${objetivo}. Haz ${cajas}.`;
 
     const n = norm(nombre);
     // Las cajas por categoría: en la hoja, «INVERNADERO TOTAL» e «INDOOR TOTAL»; con la app, las categorías que se

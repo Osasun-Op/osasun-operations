@@ -94,7 +94,7 @@ Ninguna nueva. La T-0024 · parte B (el servidor con el stock de la app, apagado
    - Producción a mano: el tipo `produccion` en `entradas_almacen` y en «Añadir entrada»; `movimientos_stock_almacen` lo suma como producción.
    - `motor.salidas_tiendas_semana`, `motor.datos_hoja_app` y `public.servidor_stock_app` (solo `service_role`).
    - `motor.clave_stock`; `almacen_ahora_de` y `calcular_pedido` con la app cuando el ajuste está en true (`origen`).
-   - **Migración `20261222210012_stock_app_en_camino`** (respuestas del propietario a las dudas del PR, 22/12/2026): `motor.en_camino_tiendas` y `datos_hoja_app` con lo que va de camino a las tiendas en el total de R4.
+   - **Migración `20261222210012_stock_app_en_camino`** (respuestas del propietario a las dudas del PR, 22/12/2026): `motor.en_camino_tiendas` y `datos_hoja_app` con lo que va de camino a las tiendas en el total de R4, y el contador del +35 % como la hoja (almacén + tiendas + en camino − una semana de ventas; `total` y `contador` en cada línea de `conteo`). En el servidor, `app.ts` y `r3.ts` lo usan.
 2. **Servidor:** `_compartido/app.ts` pone los datos de la app en la forma de la hoja (`DatosHoja`, con `origen: "app"`, `rotan` y `excluidos`). `leerStockAlmacen` elige app u hoja. Los cambios:
    - `lista_stock`: sin ajustes R1c con la app;
    - `reparto_lista.ts` (catalogo y guardar_reparto) y `pedido_cliente.ts`: leen con `leerStockAlmacen`;
@@ -103,10 +103,10 @@ Ninguna nueva. La T-0024 · parte B (el servidor con el stock de la app, apagado
    Desplegadas en pruebas: lista_stock, catalogo, guardar_reparto y guardar_pedido_cliente.
 3. **Pruebas:**
    - `app_test.ts` (AP-01 a AP-15): Deno, 183 OK;
-   - la 58 es nueva (34 comprobaciones);
+   - la 58 es nueva (36 comprobaciones);
    - la 57, adaptada a la firma nueva y al mensaje de tipo;
-   - en pruebas, la 58 envuelta: 34 OK, sin guardar nada. La 57 solo en local: sus cambios son de firma y mensaje, y la 58 los cubre en pruebas;
-   - suite local: 1636 OK; fallan solo la 17 y la 37, por la fecha.
+   - en pruebas, la 58 envuelta: 34 OK, y después las del contador del +35 % (3 OK), sin guardar nada. La 57 solo en local: sus cambios son de firma y mensaje, y la 58 los cubre en pruebas;
+   - suite local: 1638 OK; fallan solo la 17 y la 37, por la fecha.
 4. **Datos de pruebas** (con `guardar_nombre_hoja_de`): los nombres que dio el coordinador y VAPER → Vapers (mío, para la exclusión; aprobado por el propietario el 22/12/2026).
 
 **Entrega:** PR **«T-0024 · parte B — El servidor con el stock de la app (apagado hasta el cambio)»** (#64). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.

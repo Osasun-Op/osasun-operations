@@ -1,10 +1,12 @@
--- T-0024 · parte B (respuesta del propietario a la duda 3 del PR #64, 22/12/2026): en R4 con la app cuenta también lo
+-- T-0024 · parte B (respuestas del propietario a las dudas del PR #64, 22/12/2026): con la app cuenta también lo
 -- que va de camino a las tiendas. En la app, una tienda suma cajas solo al recontarlas: lo que se le manda no está en el
 -- almacén ni en la tienda hasta su siguiente recuento de esa línea. «En camino» = las cajas de las bolsas y de los
 -- envíos (caja_bolsa) a una tienda, terminadas después de su último recuento de esa línea (recuento_tienda_lineas,
 -- fijada_en). Si la tienda no ha contado nunca esa línea en la app, solo lo de la ventana de siempre (el reparto hasta
 -- las 23:30; el envío hasta las 11:59 del día siguiente, como motor.en_camino_en).
--- R3 no cambia (las cajas del almacén). Detrás de stock_almacen_activo, como el resto: solo lo usa servidor_stock_app.
+-- R3 como la hoja (propietario, 22/12/2026): el contador de cada línea del +35 % = cajas de todas partes (almacén +
+-- tiendas + en camino) − una semana de ventas, como «CAJAS TOTALES HECHAS» (antes, solo las cajas del almacén).
+-- Detrás de stock_almacen_activo, como el resto: solo lo usa servidor_stock_app.
 --
 -- Deshacer: volver a crear motor.datos_hoja_app desde 20261222200012_stock_app_servidor y borrar
 -- motor.en_camino_tiendas.
@@ -35,7 +37,8 @@ language sql stable set search_path = '' as $$
    group by 1, 2, 3
 $$;
 
--- T-0024 · parte B: con lo que va de camino a las tiendas (por formato, en_camino; y en el total de R4).
+-- T-0024 · parte B: con lo que va de camino a las tiendas (por formato, en_camino; en el total de R4) y el contador
+-- del +35 % como la hoja.
 create or replace function motor.datos_hoja_app(p_ahora timestamptz)
 returns jsonb language sql stable set search_path = '' as $$
   with s as (select * from motor.stock_almacen_esperado(p_ahora)),
@@ -104,7 +107,19 @@ returns jsonb language sql stable set search_path = '' as $$
                                                                 and motor.fecha_local(p_ahora) - 1), 0), 2))
              order by m.orden, m.nombre)
         from public.materias_primas m where m.activa), '[]'::jsonb),
-    'conteo', motor.datos_stock_app(p_ahora) -> 'lineas',
+    -- R3 como la hoja (propietario, 22/12/2026): contador = cajas de todas partes (almacén + tiendas + en camino)
+    -- − una semana de ventas; 0 = una semana cubierta. Sin recuento del almacén, sin contador.
+    'conteo', coalesce((
+      select jsonb_agg(c.x || jsonb_build_object('total', z.total, 'contador', z.total - (c.x ->> 'consumo')::numeric)
+                       order by c.n)
+        from jsonb_array_elements(motor.datos_stock_app(p_ahora) -> 'lineas') with ordinality c(x, n)
+        cross join lateral (
+          select case when c.x ->> 'cajas' is not null
+                      then (c.x ->> 'cajas')::numeric + coalesce(sum(f.en_tiendas + f.en_camino), 0) end as total
+            from f join public.catalogo_productos pr on pr.id = f.producto_id
+           where f.formato_id = (c.x ->> 'formato_id')::uuid
+             and case when (c.x ->> 'por_categoria')::boolean then pr.categoria_id = (c.x ->> 'categoria_id')::uuid
+                      else f.producto_id = (c.x ->> 'producto_id')::uuid end) z), '[]'::jsonb),
     'excluidos', coalesce((
       select jsonb_agg(y.x order by y.x ->> 'producto', y.x ->> 'formato')
         from (
