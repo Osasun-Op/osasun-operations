@@ -1,7 +1,15 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.42 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.43 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
 
+> **Cambios en 1.43 (T-0024 · parte B) — para Lovable (pantalla del operario y agente del panel): el servidor con el stock de la app, apagado hasta el cambio.** 🧪 = solo en pruebas. Todo va detrás de **`stock_almacen_activo`** (`false`). **Con `false` nada cambia.** Con `true`, las funciones del servidor (`lista_stock`, `catalogo`, `guardar_reparto`, `guardar_pedido_cliente`) leen el stock del almacén de la app y no de la hoja. **Las respuestas tienen la misma forma**; solo cambian los nombres y las cifras. Solo se añaden claves y un tipo de entrada.
+> 1. **Listas con los nombres del catálogo (§3.13, §3.14, §3.16):** con el ajuste en `true`, `catalogo` da los productos y formatos del catálogo («Temple Balls» «2 gr», «CBD Oil 10%» «unidad»…), no los de la hoja. Las listas se mandan con esos nombres. Un nombre de la hoja da `REFERENCIA_NO_EXISTE`, como cualquier nombre que no está. Las pantallas no tienen que cambiar nada: usan lo que da `catalogo`.
+> 2. **Operario y Administración, «Añadir entrada» (§3.24):** un tipo nuevo, **`produccion`** (producción a mano: minis o lo que se haga fuera de las listas). `opciones_entrada_almacen()` trae una lista nueva **`produccion: [{ producto_id, formato_id, texto, categoria, gramos }]`**. Se manda `anadir_entrada_almacen({ id_cliente, tipo: "produccion", producto_id, formato_id, cantidad })`, con las **cajas** (de 1 a 9999). Suman cajas y restan su granel.
+> 3. **Panel, nombres de la hoja (§4.8):** `guardar_nombre_hoja(texto, producto_id?, categoria_id?, gramos?)`. Con **`gramos`**, el nombre vale solo para el formato con esos gramos («T BALLS / GELATO DRY» 2 → Temple Balls; 4 → Gelato Dry). `nombres_hoja().nombres[]` trae **`gramos`** (o `null`). Para quitar uno con gramos, se manda el mismo texto y los mismos gramos, sin producto ni categoría.
+> 4. **`almacen_ahora` (§4.3) y el «coge / haz» de los pedidos:** clave nueva **`origen`**, «hoja» o «app». Con «app», `hoja` es lo último contado en la app y `ahora` el stock esperado.
+> 5. **La lista del +35 % y R4 (sin cambios en la pantalla):** con la app, el +35 % hace la cuenta de la hoja (cajas de todas partes, también lo que va de camino a las tiendas, menos una semana de ventas) y el `motivo` dice de dónde sale: «Se venden 41,75 cajas a la semana. Tienes -27,75 (hay 14 entre el almacén, las tiendas y lo que va de camino, menos una semana de ventas) y el objetivo es +15. Haz 43.». Se muestra tal cual.
+> 6. **Errores:** ninguno nuevo. Mensajes nuevos (`DATOS_NO_VALIDOS`): «La entrada es de «granel», «unidades», «materia_prima» o «produccion».» (sustituye al anterior), «Elige un producto y un formato que se produzcan.», «Las cajas van de 1 a 9999.».
+>
 > **Cambios en 1.42 (T-0024 · parte A) — para Lovable (pantalla del operario y agente del panel): el stock del almacén con movimientos, apagado hasta el cambio.** 🧪 = solo en pruebas. Igual que la 1.41, todo va detrás de **`stock_almacen_activo`** (`false`). **Con `false` nada cambia**: las funciones nuevas dan `NO_AUTORIZADO` «El stock del almacén en la app todavía no está activado.» y las cajas se terminan como hoy. Solo se añaden claves, estados y funciones.
 > 1. **Operario, «Añadir entrada» (§3.24):** un botón fuera de las tareas (cualquier día). `opciones_entrada_almacen()` da qué se puede añadir: **granel** (gramos de un producto), **unidades** (de lo que se vende por unidad) o **materia prima** (gramos). Con `anadir_entrada_almacen(id_cliente, tipo, …)` se guarda. Si el producto de granel trae **`con_materias_primas: true`** (Hash CBD y CBDX), la pantalla pide también **cuánto se ha usado de cada materia prima** (todas las de la lista, con 0 las que no) y manda `materias_primas`. Administración usa las mismas dos funciones (§4.8).
 > 2. **Operario, cajas de categoría (§3.5 y §3.24):** en una lista de producción, `terminar_elemento` de unas cajas de categoría (invernadero, indoor) da el código nuevo **`VARIEDADES_NECESARIAS`** «Di qué variedades has usado para terminar estas cajas.». La pantalla pide **`variedades_elemento(elemento_id)`**: variedades de la lista, cuántas cajas. El operario reparte las cajas entre una o varias, que tienen que sumar el total. Se termina con **`terminar_elemento_con_variedades(elemento_id, variedades)`**. La respuesta es la de `terminar_elemento`.
@@ -547,6 +555,7 @@ Botones «Retrasar 15 min» y «Retrasar 30 min» de la tarea de bolsas (bolsas 
 
 ### 3.9 `lista_stock` (función del servidor) ✅
 Lista de producción para el stock del almacén (R3, cola A). Se calcula una vez por turno.
+- **T-0024 · parte B:** con `stock_almacen_activo` en `true`, con el stock de la app (`REGLAS_CALCULO.md` §7.6) y no con la hoja. La respuesta tiene la misma forma, con los nombres del catálogo.
 - **Salida (operario):** `{ tarea, ya_calculado, lote, faltas, avisos, excluidos, datos_leidos_en }`. `faltas` = productos sin granel (se crea la tarea «Avisa a Administración: falta X»); `avisos` = datos que no se han podido calcular; `excluidos` = minis (MINI 10g) y vapers.
 - **Salida (Administración, consulta):** `{ lista, faltas, avisos, excluidos, datos_leidos_en }`, sin guardar nada.
 - **Cajas de todas partes** (R1c, rehecha en la Tarea 14): el contador suma lo hecho desde el último recuento, resta lo que ha salido del almacén (los pedidos de Nacex salen del stock) y suma lo que va en camino a las tiendas (el reparto hasta las 23:30; el envío hasta las 11:59 del día siguiente). El elemento dice en `en_camino` las cajas en camino que la hoja aún no cuenta, y el `motivo` lo explica («Tienes +25 (con 6 hechas desde el recuento y 5 en camino a las tiendas)…»).
@@ -616,6 +625,7 @@ Cambia quién sale hoy sin volver a pegar el reparto. Para el operario (su jorna
 
 ### 3.13 `catalogo` (función del servidor) ✅ (Tarea 10)
 Lo que se puede elegir al preparar el reparto o el envío. Solo lee (la hoja y la base de datos); no guarda nada.
+- **T-0024 · parte B:** con `stock_almacen_activo` en `true`, los productos y formatos del catálogo (también lo que va por unidad) con las cajas del almacén de la app, sin leer la hoja. Lo mismo para `guardar_reparto` (§3.14) y `guardar_pedido_cliente` (§3.16): validan y calculan con ese catálogo.
 - **Quién:** el operario y Administración.
 - **Entrada:** ninguna.
 - **Salida:**
@@ -841,17 +851,20 @@ Decisiones del propietario del 22/12/2026. **Solo con `stock_almacen_activo` en 
 ```
 { granel: [ { producto_id, texto, categoria, con_materias_primas } ],
   unidades: [ { producto_id, formato_id, texto, categoria } ],
-  materias_primas: [ { materia_prima_id, texto } ] }
+  materias_primas: [ { materia_prima_id, texto } ],
+  produccion: [ { producto_id, formato_id, texto, categoria, gramos } ] }
 ```
   - `granel`: los productos con «Se pesa a granel». `con_materias_primas: true` (Hash CBD y CBDX, «se fabrica con materias primas»): **hay que pedir lo usado de cada materia prima**.
   - `unidades`: lo que se vende por unidad (cremas, aceites, vapers…).
   - `materias_primas`: las activas.
+  - `produccion` (T-0024 · parte B): cada producto y formato con gramos (lo que se produce), para la producción a mano.
 - **`anadir_entrada_almacen({ id_cliente, tipo, producto_id?, formato_id?, materia_prima_id?, cantidad, materias_primas? })`**:
   - `tipo: "granel"` + `producto_id` + `cantidad` (gramos, más de 0, dos decimales como mucho). Si es `con_materias_primas`, además `materias_primas: [{ materia_prima_id, gramos }]`: lo usado de cada una, con 0 (o sin mandar) las que no. Al menos una con más de 0. Restan de cada materia prima.
   - `tipo: "unidades"` + `producto_id` + `formato_id` + `cantidad` (de 1 a 9999).
   - `tipo: "materia_prima"` + `materia_prima_id` + `cantidad` (gramos).
+  - `tipo: "produccion"` (T-0024 · parte B, producción a mano: minis o lo que se haga fuera de las listas) + `producto_id` + `formato_id` (de la lista `produccion`) + `cantidad` (cajas, de 1 a 9999). Suma las cajas y resta del granel cajas × gramos del formato. `entrada.texto`: «Producto formato».
   - **Salida:** `{ entrada: { id, tipo, producto_id, formato_id, materia_prima_id, texto, cantidad, registrada_en, materias_primas: [ { materia_prima_id, texto, gramos } ] }, ya_guardada }`. Reintentar con el mismo `id_cliente` devuelve lo mismo con `ya_guardada: true`.
-  - **Errores** (`DATOS_NO_VALIDOS`, tal cual): «Falta el id_cliente de la entrada.», «La entrada es de «granel», «unidades» o «materia_prima».», «Elige un producto que se pese a granel.», «Elige un producto que se venda por unidad.», «Elige una materia prima de la lista.», «Las unidades van de 1 a 9999.», «Los gramos tienen que ser más de 0, con dos decimales como mucho.», «Di cuánto has usado de cada materia prima.», «Cada materia prima usada lleva su nombre de la lista y los gramos (0 si no la has usado).», «Hay materias primas repetidas.», «Esta entrada no lleva materias primas.».
+  - **Errores** (`DATOS_NO_VALIDOS`, tal cual): «Falta el id_cliente de la entrada.», «La entrada es de «granel», «unidades», «materia_prima» o «produccion».», «Elige un producto que se pese a granel.», «Elige un producto que se venda por unidad.», «Elige un producto y un formato que se produzcan.», «Las cajas van de 1 a 9999.», «Elige una materia prima de la lista.», «Las unidades van de 1 a 9999.», «Los gramos tienen que ser más de 0, con dos decimales como mucho.», «Di cuánto has usado de cada materia prima.», «Cada materia prima usada lleva su nombre de la lista y los gramos (0 si no la has usado).», «Hay materias primas repetidas.», «Esta entrada no lleva materias primas.».
 
 **Cajas de categoría** (solo el operario). En el +35 % de invernadero e indoor la lista pide cajas de la categoría («INVERNADERO TOTAL», «INDOOR TOTAL»). Al terminarlas, el operario dice de qué variedad son. `terminar_elemento` da `VARIEDADES_NECESARIAS` (§3.5).
 - **`variedades_elemento(elemento_id)`** →
@@ -910,7 +923,7 @@ Inicio del móvil. Solo lee (no genera nada). **Salida:** `{ ahora, fecha, opera
 - **`avisos_almacen`** ✅ Tarea 22: `[{ id, fecha, texto, contacto, estado, creado_por, cerrado_en, nota }]`, los avisos para el almacén que siguen abiertos (de hoy y de días que vienen), por fecha. Para verlos y cancelarlos (`cancelar_aviso_almacen`). `incidencias_abiertas` solo trae los avisos desde su día.
 - **`tiempo_libre`** ✅ Tarea 15: `{ veces, minutos }`. Las tareas «Orden y limpieza» de hoy que se han empezado y sus minutos en total (la que está en curso, hasta ahora). Sin jornada: `{ veces: 0, minutos: 0 }`.
 - **`cobertura_baja`** ✅ Tarea 15 (R4, `REGLAS_CALCULO.md` §4): `{ datos_leidos_en, productos: [{ producto, formato, total, necesidad_semana, semanas, motivo }], avisos: [texto] }`. Solo los productos por debajo de 2 semanas («LO QUE HAY EN TOTAL» de PRINCIPAL frente a 2 × «1 SEMANA NECESIDADES»), de menos a más semanas; Invernadero e Indoor, una fila por categoría; `formato` siempre `""` (la hoja da el total por producto). Sin minis, vapers ni lo que tiene necesidad 0. `avisos`: datos de la hoja que no se han podido calcular. Lo calcula el servidor cada vez que lee la hoja para el reparto, el envío o la lista de stock, y lo guarda con esa lectura; aquí sale la última, con su hora (`datos_leidos_en`). Si aún no hay ninguna: `{ datos_leidos_en: null, productos: [], avisos: [] }`.
-- **`almacen_ahora`** ✅ Tarea 14 (solo para mostrar; desde la v1.29 el panel no lo muestra, pero sigue aquí): `{ recuento_en, datos_leidos_en, referencias: [{ producto, formato, hoja, producido, salido, ahora }], en_camino: [{ destino_id, destino, producto, formato, cantidad }] }`. `recuento_en`: el último recuento que recoge la hoja leída (`datos_leidos_en`). `referencias`: las que han tenido movimiento desde ese recuento; `ahora = hoja + producido − salido`. `en_camino`: lo que va a cada tienda (el reparto hasta las 23:30; el envío hasta las 11:59 del día siguiente).
+- **`almacen_ahora`** ✅ Tarea 14 (solo para mostrar; desde la v1.29 el panel no lo muestra, pero sigue aquí): `{ origen, recuento_en, datos_leidos_en, referencias: [{ producto, formato, hoja, producido, salido, ahora }], en_camino: [{ destino_id, destino, producto, formato, cantidad }] }`. `recuento_en`: el último recuento que recoge la hoja leída (`datos_leidos_en`). `referencias`: las que han tenido movimiento desde ese recuento; `ahora = hoja + producido − salido`. `en_camino`: lo que va a cada tienda (el reparto hasta las 23:30; el envío hasta las 11:59 del día siguiente). `origen` (T-0024 · parte B): «hoja»; con `stock_almacen_activo` en `true`, «app»: `recuento_en` es el último recuento de la app, `datos_leidos_en` la hora de ahora, `hoja` lo último contado de cada línea y `ahora` su stock esperado, con los nombres del catálogo.
 
 ### 4.4 `cierre(cierre_id)` · `cierres_recientes(limite)` ✅
 Cierre **por turno** (13:00 y 18:30 de lunes a jueves; 13:00 el viernes, según el horario), generado solo y enviado **por correo**, una sola vez.
@@ -1038,14 +1051,15 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
 - Una línea por cada línea contada que no cuadraba: `diferencia` = `contado` − `esperado`, negativa si falta. `primera_vuelta`: lo de la primera vuelta, si se volvió a contar; si no, `null`.
 - Error: `DATOS_NO_VALIDOS` «Elige las fechas: desde y hasta (un año como mucho).».
 
-**`nombres_hoja()`** → `{ nombres: [ { texto, producto_id, categoria_id, producto, categoria } ], sin_catalogo: [ texto ] }`.
+**`nombres_hoja()`** → `{ nombres: [ { texto, gramos, producto_id, categoria_id, producto, categoria } ], sin_catalogo: [ texto ] }`.
 - `nombres`: los guardados.
 - `sin_catalogo`: los nombres de las listas de los últimos 30 días que no se encuentran en el catálogo. Mientras estén ahí, esas cajas no cuentan en el stock de la app.
 
-**`guardar_nombre_hoja(texto, producto_id?, categoria_id?)`** → lo mismo que `nombres_hoja()`.
+**`guardar_nombre_hoja(texto, producto_id?, categoria_id?, gramos?)`** → lo mismo que `nombres_hoja()`.
 - A qué producto (o, para cajas de categoría, a qué categoría) corresponde un nombre de la hoja.
-- Sin ninguno de los dos, se quita.
-- Errores: `DATOS_NO_VALIDOS` «Escribe el nombre como aparece en la hoja.» / «Elige un producto o una categoría, no los dos.»; `NO_ENCONTRADO`.
+- `gramos` (T-0024 · parte B): solo para el formato con esos gramos; sin `gramos`, para todos. Un mismo nombre puede ir a un producto con 2 g y a otro con 4 g. Primero vale el de los gramos del formato; si no hay, el de sin gramos.
+- Sin producto ni categoría, se quita (el de esos gramos, o el de sin gramos).
+- Errores: `DATOS_NO_VALIDOS` «Escribe el nombre como aparece en la hoja.» / «Elige un producto o una categoría, no los dos.» / «Los gramos tienen que ser más de 0, con dos decimales como mucho.»; `NO_ENCONTRADO`.
 
 ## 5. Internas (no las llaman las pantallas)
 

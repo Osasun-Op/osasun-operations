@@ -64,15 +64,18 @@ type Totales = { hechas: number; salidas: number; en_camino: number };
  */
 export function ajustesPorConteo(d: DatosHoja, ajustes: AjusteStock[]): Map<string, Totales> {
   const claves = new Set(d.conteo.map((c) => norm(c.producto + c.formato)));
-  const invernadero = new Set(d.variedades.INVERNADERO.map(norm));
-  const indoor = new Set(d.variedades.INDOOR.map(norm));
+  // Variedad → la línea de su categoría: en la hoja, «INVERNADERO TOTAL» / «INDOOR TOTAL»; con la app (T-0024 · parte
+  // B), la de su categoría (d.rotan).
+  const total = new Map<string, string>();
+  for (const v of d.variedades.INVERNADERO) total.set(norm(v), "INVERNADERO TOTAL");
+  for (const v of d.variedades.INDOOR) total.set(norm(v), "INDOOR TOTAL");
+  for (const [linea, variedades] of Object.entries(d.rotan ?? {})) for (const v of variedades) total.set(norm(v), linea);
   const suma = new Map<string, Totales>();
   for (const e of ajustes) {
     let k = norm(e.producto + e.formato);
     if (!claves.has(k)) {
-      const n = norm(e.producto);
-      if (invernadero.has(n)) k = norm("INVERNADERO TOTAL" + e.formato);
-      else if (indoor.has(n)) k = norm("INDOOR TOTAL" + e.formato);
+      const linea = total.get(norm(e.producto));
+      if (linea !== undefined) k = norm(linea + e.formato);
     }
     if (!claves.has(k)) continue;
     const t = suma.get(k) ?? { hechas: 0, salidas: 0, en_camino: 0 };
@@ -113,6 +116,8 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
   const porNombre = new Map(d.productos.map((p) => [norm(p.nombre), p]));
   const excluidos = new Map(cfg.excluidos.map((e) => [norm(e.producto + e.formato), e]));
   const porConteo = ajustesPorConteo(d, ajustes);
+  // T-0024 · parte B: con los datos de la app, los avisos hablan de la app, no de las pestañas.
+  const app = d.origen === "app";
   const resultado: ResultadoR3 = { lista: [], faltas: [], avisos: [], excluidos: [] };
   const candidatos: (ElementoStock & { consumo100: number; orden: number })[] = [];
 
@@ -128,7 +133,9 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
     const contadorHoja = centesimas(c.contador);
     const etiqueta = `${nombre}${c.formato ? " " + c.formato : ""}`;
     if (consumo100 === null || contadorHoja === null) {
-      resultado.avisos.push(`No puedo calcular ${etiqueta}: dato vacío o no válido en CONTEO DE CAJAS TOTAL.`);
+      resultado.avisos.push(app
+        ? `No puedo calcular ${etiqueta}: todavía no tiene recuento en la app.`
+        : `No puedo calcular ${etiqueta}: dato vacío o no válido en CONTEO DE CAJAS TOTAL.`);
       continue;
     }
     const ajuste = porConteo.get(clave);
@@ -140,18 +147,23 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
     const objetivo = divisionArriba(Math.max(cfg.porcentaje * consumo100, 0), 10000);
     const signo = contador100 >= 0 ? "+" : "";
     let motivo = `Se venden ${textoNumero(consumo100)} cajas a la semana. Tienes ${signo}${textoNumero(contador100)}` +
-      explicacion(ajuste) + ` y el objetivo es +${objetivo}. Haz ${cajas}.`;
+      explicacion(ajuste) + (app && c.total !== undefined
+        ? ` (hay ${textoNumero(centesimas(c.total) ?? 0)} entre el almacén, las tiendas y lo que va de camino, menos una semana de ventas)`
+        : "") + ` y el objetivo es +${objetivo}. Haz ${cajas}.`;
 
     const n = norm(nombre);
-    const rota = n === "INVERNADEROTOTAL" ? "INVERNADERO" : n === "INDOORTOTAL" ? "INDOOR" : null;
+    // Las cajas por categoría: en la hoja, «INVERNADERO TOTAL» e «INDOOR TOTAL»; con la app, las categorías que se
+    // producen por categoría, con su nombre del catálogo y sus variedades (d.rotan).
+    const deApp = d.rotan?.[n];
+    const rota = deApp ? null : n === "INVERNADEROTOTAL" ? "INVERNADERO" : n === "INDOORTOTAL" ? "INDOOR" : null;
     let producto = nombre;
     let categoria: string | null = d.categorias[n] ?? null;
     let variedades: { nombre: string; granel: string }[] | undefined;
 
-    if (rota) {
-      producto = rota === "INVERNADERO" ? "Invernadero" : "Indoor";
-      categoria = producto;
-      const todas = d.variedades[rota].map((v) => ({ nombre: v.trim(), granel: porNombre.get(norm(v))?.granel ?? "" }));
+    if (rota || deApp) {
+      producto = deApp ? nombre : rota === "INVERNADERO" ? "Invernadero" : "Indoor";
+      categoria = deApp ? (d.categorias[n] ?? nombre) : producto;
+      const todas = (deApp ?? d.variedades[rota!]).map((v) => ({ nombre: v.trim(), granel: porNombre.get(norm(v))?.granel ?? "" }));
       const total = todas.reduce((s, v) => s + Math.max(centesimas(v.granel) ?? 0, 0), 0);
       variedades = todas.filter((v) => (centesimas(v.granel) ?? 0) > 0);
       if (total <= 0) {
@@ -162,12 +174,15 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
     } else {
       const p = porNombre.get(n);
       if (!p) {
-        resultado.avisos.push(`No puedo calcular ${etiqueta}: no está en PRINCIPAL.`);
+        resultado.avisos.push(app ? `No puedo calcular ${etiqueta}: no está en el catálogo.`
+                                  : `No puedo calcular ${etiqueta}: no está en PRINCIPAL.`);
         continue;
       }
       const granel = centesimas(p.granel);
       if (granel === null) {
-        resultado.avisos.push(`No puedo calcular ${etiqueta}: el granel está vacío o no es un número en PRINCIPAL.`);
+        resultado.avisos.push(app
+          ? `No puedo calcular ${etiqueta}: el granel no tiene recuento en la app (o el producto no se pesa a granel).`
+          : `No puedo calcular ${etiqueta}: el granel está vacío o no es un número en PRINCIPAL.`);
         continue;
       }
       if (granel <= 0) {

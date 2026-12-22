@@ -29,8 +29,13 @@ const SEMANAS = 2;
 const numero = (c: number) => c / 100;
 
 /** Cobertura de cada producto; `excluidos`: los de `stock_excluidos` (minis y vapers), por nombre de producto. */
-export function calcularCobertura(d: Pick<DatosHoja, "productos" | "variedades">, excluidos: { producto: string }[]): ResultadoR4 {
+export function calcularCobertura(
+  d: Pick<DatosHoja, "productos" | "variedades"> & Partial<Pick<DatosHoja, "origen" | "rotan" | "categorias">>,
+  excluidos: { producto: string }[],
+): ResultadoR4 {
   const r: ResultadoR4 = { productos: [], avisos: [] };
+  // T-0024 · parte B: con los datos de la app, los avisos hablan de la app.
+  const donde = d.origen === "app" ? "la app" : "PRINCIPAL";
   if (!d.productos.some((p) => p.total !== undefined)) {
     r.avisos.push("No encuentro las columnas «LO QUE HAY EN TOTAL» y «1 SEMANA NECESIDADES» en PRINCIPAL.");
     return r;
@@ -39,6 +44,10 @@ export function calcularCobertura(d: Pick<DatosHoja, "productos" | "variedades">
   const categoria = new Map<string, string>();
   for (const v of d.variedades.INVERNADERO) categoria.set(norm(v), "Invernadero");
   for (const v of d.variedades.INDOOR) categoria.set(norm(v), "Indoor");
+  // Con la app (T-0024 · parte B): las categorías que se producen por categoría, con su nombre del catálogo.
+  for (const [linea, variedades] of Object.entries(d.rotan ?? {})) {
+    for (const v of variedades) categoria.set(norm(v), d.categorias?.[linea] ?? linea);
+  }
 
   // Grupos: cada bloque de PRINCIPAL con total y necesidad (lo que se reparte, la materia prima y cualquier consumible;
   // decisión del propietario, 23/11/2026, Tarea 44), o su categoría.
@@ -51,7 +60,7 @@ export function calcularCobertura(d: Pick<DatosHoja, "productos" | "variedades">
     grupos.set(clave, g);
     const total = centesimas(p.total ?? "");
     const necesidad = centesimas(p.necesidad ?? "");
-    if (total === null || necesidad === null) g.malos.push(`${nombre}: dato vacío o no válido`);
+    if (total === null || necesidad === null) g.malos.push(`${nombre}: ${d.origen === "app" ? "sin recuento" : "dato vacío o no válido"}`);
     else if (total < 0) g.malos.push(`${nombre}: el total es negativo (${p.total})`);
     else if (necesidad < 0) g.malos.push(`${nombre}: la necesidad es negativa (${p.necesidad})`);
     else {
@@ -62,7 +71,7 @@ export function calcularCobertura(d: Pick<DatosHoja, "productos" | "variedades">
 
   for (const g of [...grupos.values()].sort((a, b) => a.orden - b.orden)) {
     if (g.malos.length > 0) {
-      r.avisos.push(`No puedo calcular ${g.nombre} en PRINCIPAL (${g.malos.join("; ")}).`);
+      r.avisos.push(`No puedo calcular ${g.nombre} en ${donde} (${g.malos.join("; ")}).`);
       continue;
     }
     if (g.necesidad === 0 || g.total >= SEMANAS * g.necesidad) continue;
@@ -85,7 +94,7 @@ type Rpc = <T = unknown>(nombre: string, args: Record<string, unknown>) => Promi
  * stock: el panel enseña la última que haya.
  */
 export async function guardarCobertura(
-  rpc: Rpc, lectura: string, datos: Pick<DatosHoja, "productos" | "variedades">, excluidos: { producto: string }[],
+  rpc: Rpc, lectura: string, datos: Parameters<typeof calcularCobertura>[0], excluidos: { producto: string }[],
 ): Promise<void> {
   try {
     await rpc("servidor_guardar_cobertura", { p_lectura: lectura, p_cobertura: calcularCobertura(datos, excluidos) });

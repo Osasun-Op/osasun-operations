@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.92 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.93 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,36 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0024 · parte A (stock del almacén con movimientos, apagado) está en el PR #63, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0024 · parte B (el servidor con el stock de la app, apagado) está en el PR #64, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0024 · PARTE B (fusionada en el PR #64; solo en pruebas, producción espera): el servidor con el stock de la app (R1, R3, R4, sin granel, pedidos y almacén ahora con los nombres del catálogo), producción a mano y nombres de la hoja con gramos (apagado hasta el cambio), en pruebas
+
+**Contexto:** el plan de la T-0024 (PR #63) y las respuestas del coordinador del 22/12/2026 («fusiónalo tal cual y sigue con la parte B sin preguntar»): producción a mano, sí; el hash siempre lleva materia prima; las tiendas no activas, en la T-0025; los nombres de la hoja. Todo detrás de `stock_almacen_activo` (false): con false nada cambia.
+
+**Lo hecho:**
+1. **Migración `20261222200012_stock_app_servidor`:**
+   - `nombres_hoja.gramos` y `motor.clave_nombre_hoja`. `producto_hoja` busca primero el nombre con los gramos del formato. `guardar_nombre_hoja` recibe `gramos`: se rehízo con otra firma, borrando la anterior.
+   - Producción a mano: el tipo `produccion` en `entradas_almacen` y en «Añadir entrada»; `movimientos_stock_almacen` lo suma como producción.
+   - `motor.salidas_tiendas_semana`, `motor.datos_hoja_app` y `public.servidor_stock_app` (solo `service_role`).
+   - `motor.clave_stock`; `almacen_ahora_de` y `calcular_pedido` con la app cuando el ajuste está en true (`origen`).
+   - **Migración `20261222210012_stock_app_en_camino`** (respuestas del propietario a las dudas del PR, 22/12/2026): `motor.en_camino_tiendas` y `datos_hoja_app` con lo que va de camino a las tiendas en el total de R4, y el contador del +35 % como la hoja (almacén + tiendas + en camino − una semana de ventas; `total` y `contador` en cada línea de `conteo`). En el servidor, `app.ts` y `r3.ts` lo usan.
+2. **Servidor:** `_compartido/app.ts` pone los datos de la app en la forma de la hoja (`DatosHoja`, con `origen: "app"`, `rotan` y `excluidos`). `leerStockAlmacen` elige app u hoja. Los cambios:
+   - `lista_stock`: sin ajustes R1c con la app;
+   - `reparto_lista.ts` (catalogo y guardar_reparto) y `pedido_cliente.ts`: leen con `leerStockAlmacen`;
+   - `r3.ts` y `r4.ts`: categorías de la app y avisos «en la app».
+
+   Desplegadas en pruebas: lista_stock, catalogo, guardar_reparto y guardar_pedido_cliente.
+3. **Pruebas:**
+   - `app_test.ts` (AP-01 a AP-15): Deno, 183 OK;
+   - la 58 es nueva (36 comprobaciones);
+   - la 57, adaptada a la firma nueva y al mensaje de tipo;
+   - en pruebas, la 58 envuelta: 34 OK, y después las del contador del +35 % (3 OK), sin guardar nada. La 57 solo en local: sus cambios son de firma y mensaje, y la 58 los cubre en pruebas;
+   - suite local: 1638 OK; fallan solo la 17 y la 37, por la fecha.
+4. **Datos de pruebas** (con `guardar_nombre_hoja_de`): los nombres que dio el coordinador y VAPER → Vapers (mío, para la exclusión; aprobado por el propietario el 22/12/2026).
+
+**Entrega:** PR **«T-0024 · parte B — El servidor con el stock de la app (apagado hasta el cambio)»** (#64). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1272,3 +1301,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.90 | 16/12/2026 | §4: norma del propietario, una tarea confirmada no se pide paso a paso en Supabase (T-0021, fin de la prueba en Portugalete). |
 | 1.91 | 16/12/2026 | T-0023 · parte A (recuento del almacén en la app, apagado hasta el cambio), fusionada en el PR #62. |
 | 1.92 | 22/12/2026 | T-0024 · parte A (stock del almacén con movimientos, apagado hasta el cambio), fusionada en el PR #63. §4: las pruebas que se pasan en pruebas valen con la jornada del día ya creada y con trabajo real. |
+| 1.93 | 22/12/2026 | T-0024 · parte B (el servidor con el stock de la app, producción a mano y nombres de la hoja con gramos, apagado hasta el cambio), fusionada en el PR #64. |
