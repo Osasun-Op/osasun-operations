@@ -506,9 +506,10 @@ Con `stock_almacen_activo` en `true`, todo lo que hoy lee el stock del almacén 
 2. **R1 y las listas:** el catálogo de las listas son los productos y formatos del catálogo. Entran también los que van por unidad, y «Calcular» usa sus cajas. Un nombre de la hoja ya no vale en una lista nueva (`REFERENCIA_NO_EXISTE`). Lo ya guardado con nombres de la hoja se sigue encontrando por `nombres_hoja`.
 3. **R3:** cajas = el stock esperado de cajas del almacén, que ya lleva lo producido y lo salido. No se suman los ajustes R1c (decisión del propietario, 22/12/2026). Las categorías que se producen por categoría (Invernadero, Flores Indoor) van con su nombre del catálogo y sus variedades con granel. Las exclusiones de `stock_excluidos` (con nombres de la hoja) se buscan en el catálogo: un nombre de categoría excluye todos sus productos; sin formato, todos los formatos.
 4. **R4, en gramos, como la hoja:**
-   - total = granel + (cajas del almacén + de las tiendas) × gramos del formato. Lo que va por unidad cuenta 1 por unidad.
+   - total = granel + (cajas del almacén + de las tiendas + en camino) × gramos del formato. Lo que va por unidad cuenta 1 por unidad (propietario, 22/12/2026).
+   - **en camino** (propietario, 22/12/2026, también lo que se manda a Rentería): en la app una tienda suma cajas solo al recontarlas, así que lo que se le manda no está ni en el almacén ni en la tienda hasta entonces. Son las cajas de las bolsas y de los envíos a cada tienda terminadas después de su último recuento de esa línea. Si la tienda no ha contado nunca esa línea en la app: el reparto hasta las 23:30 y el envío hasta las 11:59 del día siguiente, como siempre. Mandar cajas a una tienda no cambia el total.
    - necesidad semanal = Σ consumo × gramos.
-   - Materia prima: total = sus gramos; necesidad = lo usado al fabricar en 4 semanas ÷ 4.
+   - Materia prima: total = sus gramos; necesidad = lo usado al fabricar en 4 semanas ÷ 4 (propietario, 22/12/2026).
    - Las categorías por categoría se suman enteras. Sin recuento: «No puedo calcular X en la app (X: sin recuento).».
 5. **Pedidos y almacén ahora:**
    - lo que hay en el almacén = el esperado de la app ahora, sin lo que haya hecho el propio pedido;
@@ -539,11 +540,12 @@ Con `stock_almacen_activo` en `true`, todo lo que hoy lee el stock del almacén 
 | AP-15 | Ajuste en false | Se lee la hoja, todo igual |
 | SQL 58 | Producción a mano (3 cajas de 2 gr) | Cajas 0 → 3; granel 100 → 94; errores de lo que va por unidad, sin formato y 1,5 cajas |
 | SQL 58 | `servidor_stock_app` | Granel 94, cajas 3 y 11, tienda 1, consumo 2; total 148 g y necesidad 8 g; MP necesidad 25; exclusiones |
+| SQL 58 | Bolsas de 2 cajas a una tienda / la tienda recuenta después | En camino 2 y el total sigue en 148 / en camino 0 |
 | SQL 58 | Pedido de 12 con 9 en el almacén | Coge 9, haz 3; recalculado tras hacerlo, igual; con false, origen «hoja» |
 
 ### 7.7 Dudas
 
 1. ~~**Producciones fuera de las listas de la app**~~: resuelta (coordinador, 22/12/2026): «producción a mano» en la parte B (§7.6 punto 6).
 2. **Tiendas no activas el día del cambio:** el consumo sale solo de las tiendas con ventas en la app. Si falta alguna, el consumo saldrá bajo. Lo decide el propietario en la T-0025.
-3. **R4 de la materia prima con la app:** la necesidad semanal es lo usado al fabricar en 4 semanas ÷ 4 (lo más parecido a «1 SEMANA NECESIDADES»). Por confirmar.
-4. **Lo que va en camino a las tiendas:** con la app, R3 no lo suma (las cajas son las del almacén; decisión del propietario). En R4 cuenta cuando ya está en el stock de la tienda en la app; mientras va de camino, no está ni en el almacén ni en la tienda. Por confirmar si hay que sumarlo.
+3. ~~**R4 de la materia prima**, **VAPER → Vapers**, **lo que va en camino** y **lo que va por unidad**~~: resueltas por el propietario el 22/12/2026 (§7.6 punto 4).
+4. **Rentería y Donosti** (propietario, 22/12/2026): el envío va entero a Rentería y desde allí se reparte entre las dos. Propuesta: que cuenten como un solo stock para el almacén (stock y ventas sumados, un envío conjunto), cada una con sus ventas y su caja. Es de la T-0026 (tiendas); se decide allí.

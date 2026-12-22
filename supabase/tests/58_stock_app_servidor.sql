@@ -7,7 +7,7 @@
 --   - con el ajuste en true: la producción a mano (suma cajas y resta granel), servidor_stock_app (productos con el
 --     stock del almacén y de las tiendas, consumo de 4 semanas, lo que hay en total y la necesidad de R4 en gramos,
 --     materias primas con su necesidad, las líneas del +35 % y las exclusiones con los nombres del catálogo), almacén
---     ahora y el «coge / haz» de un pedido con el stock de la app;
+--     ahora, lo que va de camino a las tiendas (duda 3 del PR #64) y el «coge / haz» de un pedido con el stock de la app;
 --   - permisos.
 -- Transacción deshecha.
 
@@ -318,6 +318,30 @@ begin
     and (j ->> 'recuento_en')::timestamptz = pg_temp.a('08:00'),
     j::text);
 
+  -- Lo que va de camino (duda 3 del PR #64): las 2 cajas de las bolsas no están en el almacén ni (sin recontar) en la
+  -- tienda; cuentan en R4: el total sigue en 148 (almacén 9 + tienda 1 + en camino 2).
+  j := public.servidor_stock_app(pg_temp.a('11:00'));
+  perform pg_temp.comprobar('R4 con lo que va de camino: Hash Uno 4 gr, 2 en camino a la tienda; el total no cambia al mandarlas (148)',
+    (pg_temp.formato(j, 'Prueba58 Hash Uno', '4 gr') ->> 'en_camino')::int = 2
+    and (pg_temp.formato(j, 'Prueba58 Hash Uno', '4 gr') ->> 'almacen')::numeric = 9
+    and (pg_temp.producto(j, 'Prueba58 Hash Uno') ->> 'total')::numeric = 148,
+    pg_temp.producto(j, 'Prueba58 Hash Uno')::text);
+  -- La tienda recuenta esa línea a las 10:30 (después de las bolsas): ya no va de camino.
+  insert into public.tareas (jornada_id, clave, origen, titulo, obligatoria, estado, disponible_desde, orden)
+  select t.jornada_id, 'prueba58_recuento_tienda', 'administracion', 'Recuento de tienda de prueba', false, 'hecha',
+         pg_temp.a('10:00'), 995
+    from public.tareas t where t.id = pg_temp.tarea('prueba58_recuento');
+  with r as (
+    insert into public.recuentos_tienda (centro_id, fecha, tarea_id, estado, vuelta1_id_cliente, vuelta1_en)
+    values (pg_temp.tienda(), '2026-12-23', pg_temp.tarea('prueba58_recuento_tienda'), 'contado', pg_temp.id('40'), pg_temp.a('10:30'))
+    returning id)
+  insert into public.recuento_tienda_lineas (recuento_id, producto_id, formato_id, contadas1, esperadas1, diferencia, fijada_en)
+  select r.id, pg_temp.prod('Prueba58 Hash Uno'), pg_temp.fmt('Prueba58 Hash', '4 gr'), 1, 1, 0, pg_temp.a('10:30') from r;
+  j := public.servidor_stock_app(pg_temp.a('11:00'));
+  perform pg_temp.comprobar('… recontada la línea en la tienda después de mandarlas: 0 en camino',
+    (pg_temp.formato(j, 'Prueba58 Hash Uno', '4 gr') ->> 'en_camino')::int = 0,
+    pg_temp.formato(j, 'Prueba58 Hash Uno', '4 gr')::text);
+
   -- Un pedido de Nacex: 12 de Hash Uno 4 gr (con el nombre del catálogo) y 1 de 2 gr (con el de la hoja).
   insert into public.tareas (jornada_id, clave, origen, titulo, obligatoria, estado, disponible_desde, orden)
   select t.jornada_id, 'pedido_nacex:prueba58', 'evento', 'Pedido de prueba', false, 'pendiente', pg_temp.a('11:00'), 996
@@ -366,7 +390,8 @@ begin
     and not has_function_privilege('anon', 'public.servidor_stock_app(timestamptz)', 'execute'));
   perform pg_temp.comprobar('Las ayudas nuevas del motor no las llama nadie desde fuera',
     not has_function_privilege('authenticated', 'motor.datos_hoja_app(timestamptz)', 'execute')
-    and not has_function_privilege('authenticated', 'motor.clave_stock(text, text)', 'execute'));
+    and not has_function_privilege('authenticated', 'motor.clave_stock(text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'motor.en_camino_tiendas(timestamptz)', 'execute'));
 end $$;
 
 select pg_temp.como(pg_temp.op());
