@@ -1,6 +1,6 @@
 # OSASUN OPERATIONS — Reglas de cálculo R1, R3 y R4 (especificación V1)
 
-**Versión:** 1.8 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). R1, R3 y R4 no cambian; conectarlos a los datos de la app es la parte B.
+**Versión:** 1.9 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual.
 
 > Especificación exacta de las reglas que la V1 calcula con datos de Google Sheets: **R1** (texto del reparto), **R3** (stock del almacén +35 %) y **R4** (cobertura a 2 semanas).
 > Lo aprobado en `ESTADO_DEL_SISTEMA.md` §5 se aplica **sin cambios**; donde hacía falta precisar, se indica la decisión y su fecha.
@@ -490,8 +490,60 @@ Con el ajuste en `true`, R3 se calcula con la **misma fórmula y reglas** (§3),
 | S-19 | Hash 4 gr: 100 + 20 + 20 + 20 + 7 cajas en 4 semanas, 11 en el almacén | Consumo 41,75; R3 → 4 cajas |
 | S-20 | Ventas anuladas, recuentos de tienda, antes de las 4 semanas u hoy | No cuentan |
 
-### 7.6 Dudas
+### 7.6 El servidor con los datos de la app (T-0024 · parte B; propietario y coordinador, 22/12/2026)
 
-1. **Producciones fuera de las listas de la app** (minis, lo que se haga a mano): no suman cajas ni restan granel hasta el siguiente recuento, que lo deja como merma. Propuesta: una entrada «producción a mano» (cajas de un producto y formato, que reste su granel), en la parte B o en la T-0025.
+Con `stock_almacen_activo` en `true`, todo lo que hoy lee el stock del almacén de la hoja lo lee de la app: `lista_stock` (R3 y R4), el «Calcular» del reparto y del envío y el catálogo de las listas (R1, sin granel y R4), los pedidos de cliente (validación y «coge / haz») y almacén ahora. **Con `false`, nada cambia: se lee la hoja.** Las fórmulas son las de siempre (§2, §3 y §4); solo cambian los datos. Lo que reciben las pantallas tiene la misma forma.
+
+1. **De dónde salen los datos** (`public.servidor_stock_app()`, solo el servidor; en el servidor, `_compartido/app.ts`). El servidor pregunta primero a la base de datos. Con el ajuste en `true` recibe, con los **nombres del catálogo**:
+   - por producto (los que tienen cajas en el almacén y los que se pesan, en el orden del catálogo):
+     - el **granel** (esperado);
+     - por formato, las **cajas del almacén** (esperado), las **de cada tienda** (por su código) y el **consumo semanal**, que es el de §7.4: lo salido de todas las tiendas en 4 semanas ÷ 4.
+   - las **líneas del +35 %** (§7.4);
+   - las **materias primas**;
+   - las **exclusiones**.
+
+   Sin recuento todavía, el dato va vacío y se avisa («todavía no tiene recuento en la app»), nunca se cuenta como 0.
+2. **R1 y las listas:** el catálogo de las listas son los productos y formatos del catálogo. Entran también los que van por unidad, y «Calcular» usa sus cajas. Un nombre de la hoja ya no vale en una lista nueva (`REFERENCIA_NO_EXISTE`). Lo ya guardado con nombres de la hoja se sigue encontrando por `nombres_hoja`.
+3. **R3:** cajas = el stock esperado de cajas del almacén, que ya lleva lo producido y lo salido. No se suman los ajustes R1c (decisión del propietario, 22/12/2026). Las categorías que se producen por categoría (Invernadero, Flores Indoor) van con su nombre del catálogo y sus variedades con granel. Las exclusiones de `stock_excluidos` (con nombres de la hoja) se buscan en el catálogo: un nombre de categoría excluye todos sus productos; sin formato, todos los formatos.
+4. **R4, en gramos, como la hoja:**
+   - total = granel + (cajas del almacén + de las tiendas) × gramos del formato. Lo que va por unidad cuenta 1 por unidad.
+   - necesidad semanal = Σ consumo × gramos.
+   - Materia prima: total = sus gramos; necesidad = lo usado al fabricar en 4 semanas ÷ 4.
+   - Las categorías por categoría se suman enteras. Sin recuento: «No puedo calcular X en la app (X: sin recuento).».
+5. **Pedidos y almacén ahora:**
+   - lo que hay en el almacén = el esperado de la app ahora, sin lo que haya hecho el propio pedido;
+   - lo apartado (pendiente de salir) se resta igual;
+   - las referencias se buscan en el catálogo, con el nombre de la hoja o del catálogo;
+   - `calculo.origen` y `almacen_ahora.origen`: «app» u «hoja».
+6. **Producción a mano** (duda 1 de §7.7, «sí»; minis y lo que se haga fuera de las listas): «Añadir entrada» de tipo `produccion`, con cajas de un producto y un formato con gramos. Suman cajas y restan del granel cajas × gramos, desde su hora, como una lista.
+7. **Nombres de la hoja con gramos:** un nombre puede ir a un producto u otro según los gramos del formato («T BALLS / GELATO DRY» 2g → Temple Balls 2 gr; 4g → Gelato Dry 4 gr). Primero se busca el nombre con los gramos; si no, el nombre solo.
+
+**Casos de prueba** (`supabase/functions/_compartido/app_test.ts`, AP-01 a AP-15, y prueba SQL 58):
+
+| # | Caso | Resultado |
+| --- | --- | --- |
+| AP-01 | Números de la app (12, 12,5, −3, sin dato) | Como los da la hoja; sin dato, vacío |
+| AP-02 | Datos de la app | Productos con nombres del catálogo, cajas del almacén y de cada tienda; la materia prima sin formatos |
+| AP-03 | Hash Uno 4 gr: 41,75 a la semana, 11 en el almacén | R3 → 4 cajas, misma frase de siempre |
+| AP-04 | Categoría por categoría | Su nombre del catálogo y solo las variedades con granel |
+| AP-05 | Sin granel / excluidos | Falta; exclusiones con nombres del catálogo |
+| AP-06 | Sin recuento | No se calcula; aviso de la app |
+| AP-07 | R4 | Granel + cajas × gramos frente a 2 semanas; la categoría junta; la materia prima |
+| AP-08 | R4 sin recuento | «No puedo calcular Crema en la app (Crema: sin recuento).» |
+| AP-09 | Sin granel | Las cajas de las otras tiendas salen de la app |
+| AP-10 | `leerStockAlmacen` | Ajuste en false (o sin respuesta): la hoja; en true: la app, sin leer la hoja |
+| AP-11 | `catalogo` | Productos y formatos del catálogo (también por unidad), sin leer la hoja |
+| AP-12 | `guardar_reparto` | «Calcular» con las cajas de la app; la lectura y R4 se guardan con ella |
+| AP-13 | Nombre de la hoja en una lista nueva | `REFERENCIA_NO_EXISTE` |
+| AP-14 | `guardar_pedido_cliente` | Valida contra el catálogo de la app |
+| AP-15 | Ajuste en false | Se lee la hoja, todo igual |
+| SQL 58 | Producción a mano (3 cajas de 2 gr) | Cajas 0 → 3; granel 100 → 94; errores de lo que va por unidad, sin formato y 1,5 cajas |
+| SQL 58 | `servidor_stock_app` | Granel 94, cajas 3 y 11, tienda 1, consumo 2; total 148 g y necesidad 8 g; MP necesidad 25; exclusiones |
+| SQL 58 | Pedido de 12 con 9 en el almacén | Coge 9, haz 3; recalculado tras hacerlo, igual; con false, origen «hoja» |
+
+### 7.7 Dudas
+
+1. ~~**Producciones fuera de las listas de la app**~~: resuelta (coordinador, 22/12/2026): «producción a mano» en la parte B (§7.6 punto 6).
 2. **Tiendas no activas el día del cambio:** el consumo sale solo de las tiendas con ventas en la app. Si falta alguna, el consumo saldrá bajo. Lo decide el propietario en la T-0025.
-
+3. **R4 de la materia prima con la app:** la necesidad semanal es lo usado al fabricar en 4 semanas ÷ 4 (lo más parecido a «1 SEMANA NECESIDADES»). Por confirmar.
+4. **Lo que va en camino a las tiendas:** con la app, R3 no lo suma (las cajas son las del almacén; decisión del propietario). En R4 cuenta cuando ya está en el stock de la tienda en la app; mientras va de camino, no está ni en el almacén ni en la tienda. Por confirmar si hay que sumarlo.

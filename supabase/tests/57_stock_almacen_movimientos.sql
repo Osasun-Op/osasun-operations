@@ -1,4 +1,5 @@
 -- Prueba 57 · Stock del almacén con movimientos (T-0024 · parte A; propietario, 22/12/2026).
+-- T-0024 · parte B: guardar_nombre_hoja_de recibe también los gramos (null: para todos los formatos) y la entrada admite «produccion».
 -- Con el operario de pruebas el martes 22/12/2026 y un catálogo de prueba propio (categorías, productos y materias
 -- primas inventados). No depende de lo que haya en el catálogo: en los recuentos, las líneas que no son de la prueba
 -- se mandan con su esperado (o 0) y solo se comprueban las propias.
@@ -235,7 +236,7 @@ begin
   r := motor.nombres_hoja_de(pg_temp.a('13:00'));
   perform pg_temp.comprobar('nombres_hoja: los de las listas que no se encuentran (PRUEBA RARA)',
     r -> 'sin_catalogo' ? 'PRUEBA RARA' and not r -> 'sin_catalogo' ? 'PRUEBA HASH UNO', r::text);
-  r := motor.guardar_nombre_hoja_de(pg_temp.adm(), ' PRUEBA RARA ', pg_temp.prod('Prueba Hash Uno'), null, pg_temp.a('13:01'));
+  r := motor.guardar_nombre_hoja_de(pg_temp.adm(), ' PRUEBA RARA ', pg_temp.prod('Prueba Hash Uno'), null, null, pg_temp.a('13:01'));
   perform pg_temp.comprobar('guardar_nombre_hoja: «PRUEBA RARA» → Prueba Hash Uno; ya se encuentra',
     (select producto_id = pg_temp.prod('Prueba Hash Uno') and formato_id = pg_temp.fmt('Prueba Hash', '4 gr')
        from motor.producto_hoja('PRUEBA RARA', '4g'))
@@ -243,12 +244,12 @@ begin
     and exists (select 1 from jsonb_array_elements(r -> 'nombres') n where n ->> 'texto' = 'PRUEBA RARA' and n ->> 'producto' = 'Prueba Hash Uno')
     and exists (select 1 from public.registro_eventos where tipo = 'nombre_hoja_guardado' and datos ->> 'texto' = 'PRUEBA RARA'), r::text);
   perform pg_temp.comprobar('guardar_nombre_hoja: producto y categoría a la vez, o sin nombre → error',
-    pg_temp.mensaje(motor.guardar_nombre_hoja_de(pg_temp.adm(), 'X', pg_temp.prod('Prueba Hash Uno'), pg_temp.cat('Prueba Flor'), pg_temp.a('13:01')))
+    pg_temp.mensaje(motor.guardar_nombre_hoja_de(pg_temp.adm(), 'X', pg_temp.prod('Prueba Hash Uno'), pg_temp.cat('Prueba Flor'), null, pg_temp.a('13:01')))
       = 'Elige un producto o una categoría, no los dos.'
-    and pg_temp.mensaje(motor.guardar_nombre_hoja_de(pg_temp.adm(), '  ', null, null, pg_temp.a('13:01')))
+    and pg_temp.mensaje(motor.guardar_nombre_hoja_de(pg_temp.adm(), '  ', null, null, null, pg_temp.a('13:01')))
       = 'Escribe el nombre como aparece en la hoja.');
   -- Se quita (sin producto ni categoría) para que la prueba siga sin ella.
-  perform motor.guardar_nombre_hoja_de(pg_temp.adm(), 'PRUEBA RARA', null, null, pg_temp.a('13:02'));
+  perform motor.guardar_nombre_hoja_de(pg_temp.adm(), 'PRUEBA RARA', null, null, null, pg_temp.a('13:02'));
   perform pg_temp.comprobar('… y sin producto ni categoría, se quita',
     not exists (select 1 from public.nombres_hoja where texto = 'PRUEBA RARA'));
 end $$;
@@ -309,7 +310,7 @@ begin
     pg_temp.mensaje(motor.anadir_entrada_almacen_de(pg_temp.op(), null, 'granel', v_hash, null, null, 5, v_mps, pg_temp.a('13:05')))
       = 'Falta el id_cliente de la entrada.'
     and pg_temp.mensaje(pg_temp.entrada('2', 'cajas', v_hash, null, null, 5, null, '13:05'))
-      = 'La entrada es de «granel», «unidades» o «materia_prima».'
+      = 'La entrada es de «granel», «unidades», «materia_prima» o «produccion».'
     and pg_temp.mensaje(pg_temp.entrada('2', 'granel', pg_temp.prod('Prueba Crema'), null, null, 5, null, '13:05'))
       = 'Elige un producto que se pese a granel.'
     and pg_temp.mensaje(pg_temp.entrada('2', 'unidades', v_hash, pg_temp.fmt('Prueba Hash', '4 gr'), null, 5, null, '13:05'))

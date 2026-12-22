@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.90 · **Fecha:** 22/12/2026 · **Estado:**
-- **Almacén:** en uso real en el entorno de pruebas. El recuento del almacén en la app (T-0023 · parte A, PR #62) y el stock con movimientos (entradas, producción, salidas, recuento de lo movido, merma y datos del +35 %; T-0024 · parte A, PR #63) están hechos pero apagados (`stock_almacen_activo` en false): se sigue contando en la hoja.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (87 migraciones; la última, el stock del almacén con movimientos, apagado, T-0024 · parte A, PR #63; antes, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+**Versión:** 1.91 · **Fecha:** 22/12/2026 · **Estado:**
+- **Almacén:** en uso real en el entorno de pruebas. El recuento del almacén en la app (T-0023 · parte A, PR #62) el stock con movimientos (entradas, producción, salidas, recuento de lo movido, merma y datos del +35 %; T-0024 · parte A, PR #63) y el servidor con el stock de la app (R1, R3, R4, sin granel y pedidos con los nombres del catálogo, y la producción a mano; T-0024 · parte B, PR #64) están hechos pero apagados (`stock_almacen_activo` en false): se sigue contando en la hoja.
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (88 migraciones; la última, el servidor con el stock de la app, apagado, T-0024 · parte B, PR #64; antes, el stock del almacén con movimientos, PR #63, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -473,8 +473,23 @@ La app sabe el stock del almacén entre recuentos (`REGLAS_CALCULO.md` §7; `CON
 - **Salidas:** lo mismo que resta hoy «almacén ahora»: bolsas, envíos y pedidos de Nacex, al terminar su tarea.
 - **Nombres:** las listas siguen con el nombre de la hoja. La app lo busca en el catálogo y, si no está, en una tabla de nombres (`nombres_hoja`, Administración). Lo que no se encuentra no cuenta y se enseña para darle nombre.
 - **Recuento:** a diario solo lo movido; el viernes a las 12:45, todo (configurable). A ciegas. Una segunda vuelta de lo que no cuadra (cajas distintas; gramos con más de 10 g o de un 5 % de diferencia); vale la segunda. La diferencia con el esperado es la **merma**, por línea y fecha.
-- **+35 %:** `motor.datos_stock_app` da el consumo semanal (cajas salidas de todas las tiendas en 4 semanas ÷ 4, sin anuladas), las cajas y el granel de la app. Que R3, R1, R4 y «sin granel» lo usen con el ajuste en true es la **parte B** (servidor). Después, la T-0025 (el cambio).
+- **+35 %:** `motor.datos_stock_app` da el consumo semanal (cajas salidas de todas las tiendas en 4 semanas ÷ 4, sin anuladas), las cajas y el granel de la app. Que R3, R1, R4 y «sin granel» lo usen con el ajuste en true es la **parte B** (servidor, abajo). Después, la T-0025 (el cambio).
 - **No cambia:** las tiendas (T-0026), la propuesta de reparto y las pantallas de stock del panel (T-0027), producción.
+
+### El servidor con el stock de la app (T-0024 · parte B, PR #64; propietario y coordinador, 22/12/2026)
+Con `stock_almacen_activo` en true, todo lo que lee el stock del almacén de la hoja lo lee de la app (`REGLAS_CALCULO.md` §7.6; `CONTRATOS.md` 1.43). 🧪 Solo en pruebas; **con false nada cambia**.
+- **Qué lo usa:**
+  - `lista_stock`: R3 y R4;
+  - el catálogo de las listas y el «Calcular» del reparto y del envío: R1 y sin granel;
+  - los pedidos: validación y «coge / haz»;
+  - almacén ahora.
+
+  Las fórmulas no cambian; las respuestas tienen la misma forma.
+- **Nombres:** las listas llevan los nombres del catálogo. Lo de antes, con nombres de la hoja, se encuentra por `nombres_hoja`, que ahora admite **gramos** (un nombre a dos productos según el formato).
+  - En pruebas: 10% FS → CBD Oil 10%; 20% FS → CBD Oil 20%; FORTE → Agurmina Forte; MINI → Minis; SUGAR → Sugar CBDX; TXABAKO SUST → Txabako; T BALLS / GELATO DRY 2g → Temple Balls y 4g → Gelato Dry; «Indoor» → la categoría Flores Indoor; VAPER → la categoría Vapers (para la exclusión de R4/R3).
+  - Sin emparejar: PINE WALKER, EGUZKI e INDOOR PR RELAX / AFRU (dejan de usarse).
+- **R3:** las cajas del almacén según la app; no se suma lo de R1c. **R4**, en gramos como la hoja: granel + cajas (almacén y tiendas) × gramos, frente a 2 × lo vendido a la semana × gramos.
+- **Producción a mano:** «Añadir entrada» de tipo producción (minis, lo que se haga fuera de las listas): suma cajas y resta su granel.
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
@@ -696,3 +711,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.88 | 15/12/2026 | §9 (T-0022 · Tarea 51, PR #60): packs con cajas de producto fijo («Cualquiera de la categoría» o «Producto fijo», mezclables); el producto fijo de un pack activo no se desactiva, no pasa a solo regalo, no cambia de categoría ni pierde ese formato; en la tablet, la caja fija solo con su producto, también al entregarla pendiente. Solo en pruebas. Cabecera al día (85 migraciones). |
 | 1.89 | 16/12/2026 | §9 (T-0023 · parte A, PR #62): recuento del almacén en la app (cajas y después gramos, a ciegas, una sola vuelta; lo contado es el stock), marca «Se pesa a granel» en el catálogo y lista de materias primas, todo detrás del ajuste `stock_almacen_activo` (apagado). En pruebas, las marcas de granel, Distillate y CBDX, y borrados Motxi y Yuz. Solo en pruebas. Cabecera al día (86 migraciones). |
 | 1.90 | 22/12/2026 | §9 (T-0024 · parte A, PR #63): stock del almacén con movimientos (entradas con la fabricación del hash, producción que resta granel, cajas de categoría con variedades, salidas), stock esperado, recuento de lo movido con segunda vuelta y merma, y datos de la app para el +35 %, todo detrás de `stock_almacen_activo` (apagado). En pruebas, las marcas de Hash CBD, CBDX, Invernadero y Flores Indoor. Solo en pruebas. Cabecera al día (87 migraciones). |
+| 1.91 | 22/12/2026 | §9 (T-0024 · parte B, PR #64): el servidor con el stock de la app (R1, R3, R4, sin granel, pedidos y almacén ahora, con los nombres del catálogo), la producción a mano y los nombres de la hoja con gramos, todo detrás de `stock_almacen_activo` (apagado). En pruebas, los nombres de la hoja que dio el coordinador. Solo en pruebas. Cabecera al día (88 migraciones). |

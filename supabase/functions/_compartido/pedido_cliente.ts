@@ -2,6 +2,7 @@
 // va aquí, con la hoja y la base de datos recibidas desde fuera, para probarla
 // sin red (pedido_cliente_test.ts). El index.ts solo la conecta.
 
+import { leerStockAlmacen } from "./app.ts";
 import { referencias, validarLineas } from "./lista.ts";
 import { listaPedido } from "./pedidos.ts";
 import type { Dependencias } from "./reparto_lista.ts";
@@ -55,7 +56,8 @@ export async function guardarPedidoClienteDe(d: Dependencias, persona: string, c
              aviso: { codigo: "PEDIDO_YA_GUARDADO", mensaje: "Este pedido ya estaba guardado." } };
   }
 
-  const lectura = await d.leer(prep.config.sheets_documento_id, prep.config.sheets_pestanas);
+  // T-0024 · parte B: con el ajuste del almacén en true, el catálogo y el stock de la app (sin leer la hoja).
+  const lectura = await leerStockAlmacen(d.rpc, () => d.leer(prep.config.sheets_documento_id, prep.config.sheets_pestanas));
   const lecturaId = await d.rpc<string>("servidor_guardar_lectura", {
     p_persona: persona, p_motivo: "pedido", p_correcto: lectura.ok,
     p_error: lectura.ok ? null : `${lectura.codigo}: ${lectura.detalle}`,

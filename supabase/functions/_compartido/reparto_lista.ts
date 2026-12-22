@@ -3,6 +3,7 @@
 // y las llamadas a la base de datos recibidas desde fuera, para poder probarla
 // sin red (reparto_lista_test.ts). Los index.ts solo la conectan.
 
+import { excluidosDe, leerStockAlmacen } from "./app.ts";
 import type { Pestanas, ResultadoLectura } from "./google.ts";
 import type { Destino } from "./r1.ts";
 import { prepararReparto, referencias, validarLineas, validarPeticiones } from "./lista.ts";
@@ -82,7 +83,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function catalogoDe(d: Dependencias, persona: string): Promise<Respuesta> {
   const ctx = await d.rpc<Contexto>("servidor_preparar", { p_persona: persona });
   if (ctx.error) return ctx as unknown as Respuesta;
-  const lectura = await d.leer(ctx.config.sheets_documento_id, ctx.config.sheets_pestanas);
+  const lectura = await leerStockAlmacen(d.rpc, () => d.leer(ctx.config.sheets_documento_id, ctx.config.sheets_pestanas));
   if (!lectura.ok) return errorHoja(lectura);
   const { referencias: lista, ambiguas } = referencias(lectura.datos);
   if (ambiguas.length > 0) {
@@ -130,7 +131,8 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
              aviso: { codigo: "REPARTO_YA_GUARDADO", mensaje: "Este reparto ya estaba guardado." } };
   }
 
-  const lectura = await d.leer(ctx.config.sheets_documento_id, ctx.config.sheets_pestanas);
+  // T-0024 · parte B: con el ajuste del almacén en true, el stock de la app (sin leer la hoja).
+  const lectura = await leerStockAlmacen(d.rpc, () => d.leer(ctx.config.sheets_documento_id, ctx.config.sheets_pestanas));
   const lecturaId = await d.rpc<string>("servidor_guardar_lectura", {
     p_persona: persona, p_motivo: tipo, p_correcto: lectura.ok,
     p_error: lectura.ok ? null : `${lectura.codigo}: ${lectura.detalle}`,
@@ -138,7 +140,7 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
   });
   if (!lectura.ok) return errorHoja(lectura);
   // R4: la cobertura de esta lectura, para el panel de Administración.
-  await guardarCobertura(d.rpc, lecturaId, lectura.datos, ctx.config.stock_excluidos ?? []);
+  await guardarCobertura(d.rpc, lecturaId, lectura.datos, excluidosDe(lectura.datos, ctx.config.stock_excluidos));
 
   const { entradas, ambiguas } = referencias(lectura.datos);
   if (ambiguas.length > 0) {

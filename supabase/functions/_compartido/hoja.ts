@@ -49,6 +49,14 @@ export interface DatosHoja {
   categorias: Record<string, string>;
   /** Variedades (nombres de PRINCIPAL) de las categorías que rotan. */
   variedades: { INVERNADERO: string[]; INDOOR: string[] };
+  /**
+   * T-0024 · parte B: «app» si los datos son del stock de la app (app.ts), no de la hoja. Con ellos vienen las
+   * categorías que se producen por categoría (norm(línea de conteo) → sus variedades) y las exclusiones del +35 % con
+   * los nombres del catálogo.
+   */
+  origen?: "app";
+  rotan?: Record<string, string[]>;
+  excluidos?: { producto: string; formato: string; motivo: string }[];
 }
 
 const vacia = (fila: unknown[] | undefined, desde: number, hasta: number) => {
