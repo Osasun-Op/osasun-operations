@@ -1,6 +1,6 @@
 # OSASUN OPERATIONS — Reglas de cálculo R1, R3 y R4 (especificación V1)
 
-**Versión:** 1.7 · **Fecha:** 24/11/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48).
+**Versión:** 1.8 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). R1, R3 y R4 no cambian; conectarlos a los datos de la app es la parte B.
 
 > Especificación exacta de las reglas que la V1 calcula con datos de Google Sheets: **R1** (texto del reparto), **R3** (stock del almacén +35 %) y **R4** (cobertura a 2 semanas).
 > Lo aprobado en `ESTADO_DEL_SISTEMA.md` §5 se aplica **sin cambios**; donde hacía falta precisar, se indica la decisión y su fecha.
@@ -417,3 +417,81 @@ Cada vez que el servidor lee la hoja para el reparto, el envío o la lista de st
 
 1. **Cabecera del envío a Gipuzkoa/Durango:** ¿empieza por `REPARTO dd/mm`, por `ENVÍO dd/mm` o no lleva cabecera? (Construido así: se acepta `REPARTO` o `ENVÍO`/`ENVIO`, o ninguna.)
 2. **Envío del viernes y reparto a la vez:** los dos restan las mismas cajas del almacén de PRINCIPAL (la hoja no cambia hasta el recuento). Si en una caja del almacén se cuenta para las dos cosas, la producción saldría corta. ¿Se calcula el envío descontando lo ya pedido en el reparto del día?
+
+## 7. Stock del almacén en la app (T-0024 · parte A; propietario, 22/12/2026)
+
+> **Apagado.** Todo va detrás del ajuste del almacén `stock_almacen_activo` (T-0023), que está en `false`. Con `false` no cambia nada: R1, R3, R4, «almacén ahora» y «sin granel» siguen leyendo la hoja. Esta parte deja en la base de datos los movimientos, el stock esperado, el recuento nuevo y los datos para el +35 %. Que el servidor (R1c, R3, R4, sin granel, «Calcular») los use con el ajuste en `true` es la **parte B**. Las fórmulas no cambian.
+
+### 7.1 Líneas del stock
+
+Son las del recuento (T-0023):
+- **cajas** por producto y formato (cada producto a la venta o solo regalo, en cada formato activo). Los productos que se venden **por unidad** (formato sin gramos en el nombre: cremas, aceites, vapers…) van aquí, en unidades.
+- **granel** por producto (gramos; los productos con «Se pesa a granel»).
+- **materias primas** (gramos; las activas).
+
+### 7.2 Stock esperado
+
+**Esperado = lo último contado + lo movido después**, por línea. Sin recuento todavía, no hay esperado (`null`). Funciones: `motor.movimientos_stock_almacen(desde)` y `motor.stock_almacen_esperado(a_las)`. Los movimientos no se guardan: se leen al momento de lo que ya está en la base de datos.
+
+| Movimiento | Línea | Cuándo cuenta | Cantidad |
+| --- | --- | --- | --- |
+| Entrada de granel | granel del producto | al apuntarla | + gramos |
+| Entrada de unidades | cajas (unidades) del producto | al apuntarla | + unidades |
+| Entrada de materia prima | materia prima | al apuntarla | + gramos |
+| Fabricación (entrada de granel de una categoría «se fabrica con materias primas»: Hash CBD y CBDX) | cada materia prima usada | al apuntar la entrada | − gramos usados |
+| Producción (una referencia de una lista de producción, hecha) | cajas del producto y formato | al terminarla | + cajas hechas |
+| … y el granel que usa | granel del producto | al terminarla | − cajas × gramos del formato («4 gr» = 4, «20 gr» = 20, «1 gr» = 1) |
+| Cajas de una categoría (invernadero e indoor) | cada variedad elegida | al terminarlas | + cajas de esa variedad; − cajas × gramos de su granel |
+| Salida (bolsas del reparto y envíos: cada caja de la lista; pedidos de Nacex) | cajas del producto y formato | al terminar su tarea | − cajas hechas |
+
+- En un pedido (`lote` pedido), lo producido es lo que se hace (`haz`), no lo que se coge. Lo que sale es todo el pedido. Es lo mismo que «almacén ahora» (R1c, §2.10).
+- Lo que va por unidad no se produce: no tiene gramos y no resta granel.
+- **Nombres:** las listas llevan el nombre de la hoja. Se busca en el catálogo por nombre, sin espacios ni mayúsculas: primero un producto y, si no, una categoría (cajas por categoría). Si no coincide, se usa la tabla `nombres_hoja` (Administración, `guardar_nombre_hoja`). El formato es el de la categoría con los mismos gramos que el texto («4g» → «4 gr»). Sin gramos en el texto, el formato que se llama igual o el único de la categoría. **Lo que no se encuentra no se cuenta**: sale en `nombres_hoja().sin_catalogo` para darle nombre.
+
+### 7.3 Recuento (rehecho)
+
+1. **Qué se cuenta.** A diario, en las tareas de recuento de siempre, solo las líneas **movidas** desde su último recuento y las que no se han contado nunca. El **viernes en el recuento de las 12:45**, todo: `configuracion.recuento_almacen_completo` = `{"dia_semana": 5, "tareas": ["recuento_manana"]}`.
+2. **A ciegas:** la pantalla no ve ninguna cifra.
+3. **Segunda vuelta,** una sola vez, solo de las líneas que no cuadran con el esperado: en cajas y unidades, si no coinciden; en gramos, si la diferencia es de **más de 10 g o más de un 5 %** del esperado. Sin esperado (primer recuento) no hay segunda vuelta.
+4. **Vale lo último contado.** Lo de la primera vuelta queda guardado (`primera_vuelta`).
+5. **Merma** = lo contado − el esperado, por línea y fecha. El esperado es el del momento de la primera vuelta. Se guarda en cada línea (`esperado`) y se lee con `merma_almacen(desde, hasta)`. Sale lo que no cuadra; también lo que no pidió segunda vuelta (p. ej. 8 g de 1.000).
+
+### 7.4 Datos para el +35 % (`motor.datos_stock_app`)
+
+Con el ajuste en `true`, R3 se calcula con la **misma fórmula y reglas** (§3), pero con estos datos de la app en vez de la hoja:
+- **consumo semanal** = las cajas que han salido de **todas las tiendas** en las 4 semanas antes de hoy (de hoy − 28 a ayer), ÷ 4. Cuentan las ventas sueltas, las cajas de packs, los regalos, Glovo y las entregas de lo pendiente: `movimientos_stock_tienda` con motivo venta, regalo o entrega. Las ventas anuladas no.
+- **cajas** = el stock esperado de cajas del almacén.
+- **granel** = el esperado de cada producto que se pesa.
+- Las categorías «se produce por categoría» (invernadero e indoor) van juntas, por formato, con sus variedades y su granel.
+- Solo entran los formatos con gramos (lo que va por unidad no se produce). Las exclusiones de hoy (minis, vapers) las sigue aplicando el servidor.
+
+### 7.5 Casos de prueba (prueba SQL 57)
+
+| # | Caso | Resultado |
+| --- | --- | --- |
+| S-01 | Ajuste en false | Entradas, variedades, stock y merma → `NO_AUTORIZADO`; las cajas de categoría se terminan como hoy |
+| S-02 | «PRUEBA HASH UNO» «4g» | El producto y su formato «4 gr» |
+| S-03 | «Prueba Flor» «4g» (nombre de categoría) | Cajas por categoría: piden las variedades |
+| S-04 | Un nombre que no está | No cuenta; sale en `sin_catalogo`; con `guardar_nombre_hoja`, ya cuenta |
+| S-05 | Primer recuento (martes) | Todas las líneas (no contadas nunca); sin segunda vuelta |
+| S-06 | Entrada de hash 200 g con 50 g de MP Uno (MP Dos a 0) | Granel +200; MP Uno −50; MP Dos sin tocar |
+| S-07 | Hash sin materias primas, o todas a 0 | Error: «Di cuánto has usado de cada materia prima.» |
+| S-08 | Entrada de 6 unidades / 40 g de materia prima | +6 / +40, desde su hora |
+| S-09 | 3 cajas de Hash 4 gr | Cajas +3; granel −12 |
+| S-10 | 4 cajas de categoría, 3 de A y 1 de B | A +3 cajas y −12 g; B +1 y −4 g |
+| S-11 | Bolsas (2 cajas) | −2 al terminar la tarea, no antes |
+| S-12 | Pedido: crema coge 1; Hash 10 gr coge 1 y haz 1 | Crema −1; Hash 10 gr +1 −2; granel −10 |
+| S-13 | Recuento a las 17:00 que cuadra | Sin segunda vuelta ni merma |
+| S-14 | Movimientos después | La tarde pide solo lo movido |
+| S-15 | Cajas 12 con esperado 13 | Segunda vuelta de esa línea; vale la segunda (11); merma −2 |
+| S-16 | Gramos 1.000 → 992 | Cuadra (8 g y 0,8 %); merma −8 |
+| S-17 | Gramos 300 → 280 / 140,5 → 133 | Segunda vuelta (20 g / 5,3 %) |
+| S-18 | Recuento de todo (por el ajuste) | Pide también lo quieto; `completo` true |
+| S-19 | Hash 4 gr: 100 + 20 + 20 + 20 + 7 cajas en 4 semanas, 11 en el almacén | Consumo 41,75; R3 → 4 cajas |
+| S-20 | Ventas anuladas, recuentos de tienda, antes de las 4 semanas u hoy | No cuentan |
+
+### 7.6 Dudas
+
+1. **Producciones fuera de las listas de la app** (minis, lo que se haga a mano): no suman cajas ni restan granel hasta el siguiente recuento, que lo deja como merma. Propuesta: una entrada «producción a mano» (cajas de un producto y formato, que reste su granel), en la parte B o en la T-0025.
+2. **Tiendas no activas el día del cambio:** el consumo sale solo de las tiendas con ventas en la app. Si falta alguna, el consumo saldrá bajo. Lo decide el propietario en la T-0025.
+

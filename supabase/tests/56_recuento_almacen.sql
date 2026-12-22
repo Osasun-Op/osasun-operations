@@ -10,6 +10,7 @@
 --     primero las cajas y después los gramos; errores; guardar sin duplicar (id_cliente); terminar sin guardar pide
 --     motivo; al guardar lo último, la tarea queda hecha; el stock queda fijado; la lectura del último recuento;
 --   - permisos.
+-- T-0024 · parte A: el segundo recuento (sección 7) cuenta todo y pide la segunda vuelta de lo que no cuadra.
 -- Transacción deshecha.
 
 begin;
@@ -89,6 +90,10 @@ create function pg_temp.sin_cifras(j jsonb) returns boolean language sql as $$
   select not jsonb_path_exists(j, '$.**.lineas[*] ? (exists(@.cajas) || exists(@.gramos))') $$;
 
 select motor.generar_jornada(pg_temp.op(), '2026-12-22') is not null as jornada;
+-- Si la jornada ya existía (en el proyecto de pruebas el mismo 22/12), el aislamiento de arriba ha cerrado sus tareas:
+-- las de recuento vuelven a estar sin empezar.
+update public.tareas set estado = 'pendiente', iniciada_en = null, terminada_en = null, resultado = null
+ where id in (pg_temp.tarea('recuento_manana'), pg_temp.tarea('recuento_tarde'));
 
 -- ---------------------------------------------------------------------------
 -- 1. Con el ajuste en false, como hoy
@@ -414,13 +419,23 @@ begin
   select t.jornada_id, 'prueba_recuento_2', 'administracion', 'Recuento de prueba', 'recuento', false, 'en_curso',
          pg_temp.a('19:00'), pg_temp.a('19:00'), 999
     from public.tareas t where t.id = pg_temp.tarea('recuento_tarde');
+  -- T-0024 · parte A: entre semana solo se cuenta lo movido; esta tarea cuenta todo (como el viernes a las 12:45), y
+  -- 7 → 9 no cuadra con lo esperado: segunda vuelta de esa línea, y vale la segunda.
+  update public.configuracion set valor = '{"dia_semana": 2, "tareas": ["prueba_recuento_2"]}'
+   where clave = 'recuento_almacen_completo';
   r := pg_temp.guardar('5', 'prueba_recuento_2', 'cajas',
          pg_temp.cajas('{"Prueba Uno P4": 9, "Prueba Dos P4": 12, "Prueba Tres P10": 3, "Prueba Cinco P4": 1}'), '19:05');
-  perform pg_temp.comprobar('Otro recuento: las cajas nuevas son el stock desde las 19:05 (7 → 9)',
+  perform pg_temp.comprobar('Otro recuento (de todo): 7 → 9 no cuadra, pide volver a contar solo esa línea',
+    r -> 'recuento' ->> 'estado' = 'cajas_segunda' and (r -> 'recuento' ->> 'lineas_cajas')::int = 1
+    and pg_temp.textos(r -> 'recuento' -> 'cajas', 'Prueba Almacén') = '["Prueba Uno P4"]', r::text);
+  r := pg_temp.guardar('6', 'prueba_recuento_2', 'cajas',
+         jsonb_build_array(jsonb_build_object('producto_id', pg_temp.prod('Prueba Uno'), 'formato_id', pg_temp.fmt('P4'),
+                                              'cajas', 9)), '19:06');
+  perform pg_temp.comprobar('Otro recuento: las cajas nuevas son el stock desde las 19:06 (7 → 9)',
     r -> 'recuento' ->> 'estado' = 'gramos'
     and exists (select 1 from motor.stock_almacen_contado() s
                  where s.tipo = 'cajas' and s.producto_id = pg_temp.prod('Prueba Uno') and s.formato_id = pg_temp.fmt('P4')
-                   and s.cantidad = 9 and s.contado_en = pg_temp.a('19:05'))
+                   and s.cantidad = 9 and s.contado_en = pg_temp.a('19:06'))
     and exists (select 1 from motor.stock_almacen_contado() s where s.tipo = 'granel' and s.producto_id = pg_temp.prod('Prueba Uno')
                    and s.cantidad = 1250.5), r::text);
   perform pg_temp.comprobar('El último recuento ya es este (a falta de los gramos)',

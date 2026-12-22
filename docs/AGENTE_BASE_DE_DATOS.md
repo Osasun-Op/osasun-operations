@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.91 · **Fecha:** 16/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.92 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -45,7 +45,7 @@ Respondes al **coordinador**. El propietario aprueba. No tomas decisiones de neg
 - Tus resúmenes de entrega van **en lenguaje de negocio**: qué has hecho, qué cambia, qué riesgo hay y qué decisión se necesita.
 - **Tarea confirmada, sin pedir permiso paso a paso** (norma del propietario, 16/12/2026): una vez que una tarea está confirmada, no le pides autorización para cada paso en Supabase dentro de lo confirmado. Lo haces y lo explicas al terminar. Solo preguntas si algo se sale de lo confirmado o falla. No cambia lo demás: producción, solo con su aprobación expresa, y fusionar un PR, solo con su «sí» a ese PR.
 
-- **Pruebas mientras las tiendas trabajan en el proyecto de pruebas** (decisión del propietario, 18/11/2026, en la revisión del PR #50): en pruebas solo se pasa **la prueba nueva de cada cambio**, sin dejar datos y sin bloquear lo que se está usando (nada que borre o cambie datos reales ni que retenga filas que usan la app de las tiendas o el panel mientras dura). **La suite entera, en la base local** (creada solo con las migraciones del repositorio y `seed_pruebas.sql`, con la imitación mínima de Supabase de `supabase/tests/LEEME.md`). Motivo: el 18/11 a las 11:15, la prueba 36 pasada en pruebas bloqueó dos llamadas del panel (dos errores 500).
+- **Pruebas mientras las tiendas trabajan en el proyecto de pruebas** (decisión del propietario, 18/11/2026, en la revisión del PR #50): en pruebas solo se pasa **la prueba nueva de cada cambio**, sin dejar datos y sin bloquear lo que se está usando (nada que borre o cambie datos reales ni que retenga filas que usan la app de las tiendas o el panel mientras dura). **La suite entera, en la base local** (creada solo con las migraciones del repositorio y `seed_pruebas.sql`, con la imitación mínima de Supabase de `supabase/tests/LEEME.md`). Motivo: el 18/11 a las 11:15, la prueba 36 pasada en pruebas bloqueó dos llamadas del panel (dos errores 500). **Desde la T-0024 · parte A (22/12/2026):** la prueba que se pasa en pruebas tiene que valer aunque la jornada de ese día ya exista y tenga trabajo real (tareas cerradas por el aislamiento, una tarea en curso, producción hecha). Dentro de su transacción, deja las tareas que usa como sin empezar, pausa la que esté en curso y lleva lo real del día a las 00:00.
 
 - **Producción (desde el 02/11/2026):** cuando se fusione un PR tuyo con migraciones o funciones del servidor, pásalas a producción siguiendo `docs/AUDITORIA.md` §5 y cuéntalo en un comentario de ese PR. En producción nunca ejecutas pruebas que escriban.
   - **Excepción, tiendas (decisión del propietario, 02/11/2026):** desde la migración `20261102190536_tiendas_primera_parte` (Tarea 27), **producción espera** hasta que el propietario diga que lo de tiendas está probado en Basauri y Portugalete. Producción se queda con 46 migraciones; las siguientes también esperan y se pasan juntas, en orden, cuando él lo apruebe.
@@ -80,7 +80,36 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0023 · parte A (recuento del almacén en la app, apagado) está en el PR #62, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0024 · parte A (stock del almacén con movimientos, apagado) está en el PR #63, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0024 · PARTE A (fusionada en el PR #63; solo en pruebas, producción espera): stock del almacén con movimientos: entradas, fabricación de hash, producción que descuenta granel, recuento de lo movido y +35 % con datos de la app (apagado hasta el cambio), en pruebas
+
+**Contexto:** decisiones del propietario del 22/12/2026, confirmadas ese día («hazlo sin pedir autorización paso a paso»). El ticket `claude/tickets/T-0024.md` no está en el repositorio: trabajé con el mensaje del encargo. Todo detrás de `stock_almacen_activo` (false): con false nada cambia. **Partida** (el encargo lo permite):
+- **parte A**, la base de datos, este PR;
+- **parte B**, el servidor: lista_stock, R3, R1c, R4, sin granel y «Calcular» leen `motor.datos_stock_app` y el stock esperado con el ajuste en true, y las listas llevan los nombres del catálogo;
+- **T-0025**, el cambio: las marcas de las categorías y los nombres en producción, y un primer recuento de todo.
+
+**Lo hecho:**
+1. **Migración `20261222100012_stock_almacen_movimientos`:**
+   - en las categorías, las marcas `se_fabrica_con_materias_primas` y `se_produce_por_categoria`;
+   - el ajuste `recuento_almacen_completo` (viernes, `recuento_manana`);
+   - las tablas `nombres_hoja`, `entradas_almacen`, `entrada_almacen_consumos` y `produccion_variedades` (solo lectura para Administración);
+   - en el recuento, los estados `cajas_segunda` y `gramos_segunda`, la segunda vuelta, `completo` y, por línea, `esperado`, `primera_vuelta` y `segunda_vuelta`;
+   - `motor.movimientos_stock_almacen` y `motor.stock_almacen_esperado` (calculados al momento, sin guardar movimientos), `lineas_recuento_tarea` (lo movido o todo) y `datos_stock_app` (+35 %);
+   - las funciones `opciones_entrada_almacen`, `anadir_entrada_almacen`, `variedades_elemento` y `terminar_elemento_con_variedades` (operario; las dos de entradas, también Administración), y `stock_almacen`, `merma_almacen`, `nombres_hoja` y `guardar_nombre_hoja` (Administración).
+2. **Funciones rehechas,** marcadas «T-0024 · parte A» y comprobadas con `scripts/comparar_funciones.py`:
+   - `terminar_elemento_de` no pierde nada: con el ajuste en true, unas cajas de categoría dan `VARIEDADES_NECESARIAS`;
+   - `recuento_almacen_json`, `lineas_recuento_almacen_pendientes` y `guardar_recuento_almacen_de` pierden solo «todas las líneas», que pasa a ser «las de la tarea».
+3. **Pruebas:**
+   - la 57 es nueva (84 comprobaciones);
+   - la 56, adaptada al recuento de lo movido y a la jornada que ya existe (74);
+   - en pruebas, envueltas: 74 y 84 OK, sin guardar nada;
+   - suite local: 1602 OK; fallan solo la 17 y la 37, que ya fallaban antes por la fecha.
+4. **Datos de pruebas** (con `execute_sql`): «se fabrica con materias primas» en Hash CBD y CBDX; «se produce por categoría» en Invernadero y Flores Indoor. Ningún nombre de la hoja inventado: los que no se encuentran están en las dudas del PR.
+
+**Entrega:** PR **«T-0024 · parte A — Stock del almacén con movimientos (apagado hasta el cambio)»** (#63). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1242,3 +1271,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.89 | 15/12/2026 | T-0022 · Tarea 51 (packs con cajas de producto fijo), fusionada en el PR #60. |
 | 1.90 | 16/12/2026 | §4: norma del propietario, una tarea confirmada no se pide paso a paso en Supabase (T-0021, fin de la prueba en Portugalete). |
 | 1.91 | 16/12/2026 | T-0023 · parte A (recuento del almacén en la app, apagado hasta el cambio), fusionada en el PR #62. |
+| 1.92 | 22/12/2026 | T-0024 · parte A (stock del almacén con movimientos, apagado hasta el cambio), fusionada en el PR #63. §4: las pruebas que se pasan en pruebas valen con la jornada del día ya creada y con trabajo real. |
