@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.92 · **Fecha:** 22/12/2026 · **Estado:**
+**Versión:** 1.93 · **Fecha:** 23/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas. El recuento del almacén en la app (T-0023 · parte A, PR #62) el stock con movimientos (entradas, producción, salidas, recuento de lo movido, merma y datos del +35 %; T-0024 · parte A, PR #63) y el servidor con el stock de la app (R1, R3, R4, sin granel y pedidos con los nombres del catálogo, y la producción a mano; T-0024 · parte B, PR #64) están hechos pero apagados (`stock_almacen_activo` en false): se sigue contando en la hoja.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (90 migraciones; la última, Rentería y Donosti como un solo stock, T-0026, PR #65; antes, el servidor con el stock de la app, apagado, T-0024 · parte B, PR #64; antes, el stock del almacén con movimientos, PR #63, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (91 migraciones; la última, lo que entra y sale del stock de las tiendas, T-0026 segunda parte, PR #66; antes, Rentería y Donosti como un solo stock, T-0026, PR #65; antes, el servidor con el stock de la app, apagado, T-0024 · parte B, PR #64; antes, el stock del almacén con movimientos, PR #63, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -500,6 +500,13 @@ Con `stock_almacen_activo` en true, todo lo que lee el stock del almacén de la 
 - **Correo:** «Gipuzkoa (Donosti + Rentería)», con el recuento sumado y el cierre de caja de cada una.
 - **Para el almacén (+35 %, R4):** en los datos del servidor con la app, las cajas de las dos van juntas como GIPUZKOA.
 
+### Lo que entra y sale del stock de las tiendas (T-0026 segunda parte, PR #66; coordinador, 23/12/2026)
+- **Entra:** lo recibido al apuntar la reposición del reparto o al confirmar el envío (lo enviado − lo que falta + lo que llega de más). No hay otro botón de entradas.
+- **Sale:** ventas y regalos; «Retirar producto» (por orden de Administración, mal estado o devolución, u otros con el motivo escrito); lo que el reparto se lleva a otra tienda («Avisa a…»).
+- **Atascados:** al entregarlos, restan en la tienda de origen y suman en la que los pidió o en el almacén. Los que van por envío salen del almacén con el envío y entran al confirmarlo. Las pantallas no cambian.
+- **En camino:** la bolsa a una tienda con ventas en la tablet, hasta la reposición.
+- Todo detrás de `ventas_tienda_activa` (por tienda) y `stock_almacen_activo`.
+
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
 - La pestaña real es **«STOCK ALMACEN DIARIO»**, sin tilde, y **no registra fecha**. Afecta a la verificación del recuento (R5, V1.1); se resolverá al llegar a la V1.1. En este documento, «STOCK ALMACÉN DIARIO» se refiere a esa pestaña.
@@ -722,3 +729,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.90 | 22/12/2026 | §9 (T-0024 · parte A, PR #63): stock del almacén con movimientos (entradas con la fabricación del hash, producción que resta granel, cajas de categoría con variedades, salidas), stock esperado, recuento de lo movido con segunda vuelta y merma, y datos de la app para el +35 %, todo detrás de `stock_almacen_activo` (apagado). En pruebas, las marcas de Hash CBD, CBDX, Invernadero y Flores Indoor. Solo en pruebas. Cabecera al día (87 migraciones). |
 | 1.91 | 22/12/2026 | §9 (T-0024 · parte B, PR #64): el servidor con el stock de la app (R1, R3, R4, sin granel, pedidos y almacén ahora, con los nombres del catálogo), la producción a mano y los nombres de la hoja con gramos, todo detrás de `stock_almacen_activo` (apagado). En pruebas, los nombres de la hoja que dio el coordinador. Con lo que va de camino a las tiendas en R4 y el contador del +35 % como la hoja (respuestas del propietario a las dudas del PR). Solo en pruebas. Cabecera al día (89 migraciones). |
 | 1.92 | 22/12/2026 | §9 (T-0026, PR #65): Rentería y Donosti, un solo stock (GIPUZKOA): envío recibido al stock, en camino hasta confirmarlo, recuento conjunto sin segunda vuelta (opción A del propietario) y correo con las dos juntas. Cabecera al día (90 migraciones). |
+| 1.93 | 23/12/2026 | §9 (T-0026 segunda parte, PR #66): lo recibido en el reparto entra en el stock al apuntar la reposición; «Retirar producto»; los atascados entregados mueven el stock; la bolsa va de camino hasta la reposición. Cabecera al día (91 migraciones). |

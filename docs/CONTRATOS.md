@@ -1,7 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.44 · **Fecha:** 22/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.45 · **Fecha:** 23/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
 
+> **Cambios en 1.45 (T-0026, segunda parte) — para Lovable (tablet): «Retirar producto».** 🧪 = solo en pruebas. Solo en las tiendas con ventas en la tablet (`tienda_hoy().ventas_activas: true`); en las demás no se enseña.
+> 1. **Botón nuevo «Retirar producto»** (§9.29), junto a las ventas: la tienda elige producto y formato (de la misma lista que para vender, `catalogo_venta`), cuántas cajas y **por qué**: «Por orden de Administración», «Mal estado o devolución» u «Otros». Con «Otros» hay que escribir el motivo (10 letras como mínimo). Se llama a **`retirar_producto(id_cliente, producto_id, formato_id, cantidad, motivo, texto?)`**, con `motivo` = `administracion`, `mal_estado` u `otros`. Devuelve `{ retiradas: [...], ya_guardada }`, la lista de lo retirado hoy en esa tienda, para enseñarla debajo. Con una pregunta de confirmación antes: «¿Retirar 1 caja de Amnesia 2g? Se resta del stock de la tienda.».
+> 2. **La reposición, «Envíos» y los atascados:** sin cambios en las pantallas ni en las llamadas. Lo que se apunta ya mueve el stock de la tienda (§9.12, §9.21).
+> 3. **Errores nuevos:** ninguno; `MOTIVO_OBLIGATORIO` ya existía (el del cierre de caja).
+>
 > **Cambios en 1.44 (T-0026) — para Lovable (tablet de Rentería y Donosti): un solo stock, GIPUZKOA.** 🧪 = solo en pruebas. Solo cambia algo cuando **las dos** tienen ventas en la tablet (`ventas_tienda_activa`); con una sola, todo como hasta ahora.
 > 1. **Recuento de cajas (§9.28):** `recuento_cajas` y `contar_cajas` traen una clave nueva **`grupo: { nombre: "Gipuzkoa", tiendas: ["Donosti", "Rentería"], faltan: [...] }`** (`faltan`: las que no han contado hoy). Las dos ven la **misma lista** (la de las dos tiendas juntas) y cada una cuenta **lo que hay en su tienda** (si no tiene de una línea, 0). **No hay segunda vuelta:** tras contar, `estado: "contado"` aunque algo no cuadre. Enseñar: «Cuenta lo que hay en esta tienda. La app suma lo de Donosti y Rentería.» y, si `faltan` no está vacío, «Falta por contar: Rentería». Sin cifras, como siempre.
 > 2. **«Envíos» (`confirmar_envio`, §9.21):** sin cambios en la llamada. Al confirmarlo, lo recibido entra en el stock de la tienda.
@@ -1767,3 +1772,21 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **Correo de las tiendas (21:45, `ESTADO_DEL_SISTEMA.md` E2-8):** un apartado más, «VENTAS EN LA TABLET · recuento de cajas y cierre de caja», solo si ese día abre alguna tienda con ventas activas: por tienda, el recuento («sin hacer», «sin diferencias (N líneas)» o las diferencias, línea a línea, con lo contado y lo que decía la app) y el cierre de caja («coincide con la Z», «NO coincide con la Z … : «motivo»» o «sin hacer»). Rentería y Donosti, con el recuento conjunto, van juntas: «Gipuzkoa (Donosti + Rentería):», el recuento sumado («contadas 5 (Donosti 1 + Rentería 4), la app decía 6 (faltan 1)», o «sin hacer en Donosti») y «- Donosti · Cierre de caja: …», «- Rentería · Cierre de caja: …».
 
 **Administración** puede leer las tablas `recuentos_tienda` y `recuento_tienda_lineas`; `cierres_caja` lleva además `tarjeta`, `coincide` y `motivo` (null en los cierres apuntados a mano), y **`cierres_caja()` (§9.17) los trae** en cada cierre (respuesta del propietario a la duda 2 del PR #59). En las franquicias con ventas activas, `efectivo` y `glovo` ya no van vacíos: son los de la app.
+
+**Lo que entra y sale del stock de la tienda** (T-0026, segunda parte; coordinador, 23/12/2026; solo con ventas en la tablet en esa tienda):
+- **Entra:** lo recibido al apuntar la reposición de la bolsa del reparto (`apuntar_reposicion`, §9.12) o al confirmar un envío (`confirmar_envio`, §9.21): lo enviado − lo que falta + lo que llega de más. No hay otro botón de entradas.
+- **Sale:** las ventas y los regalos (§9.27), lo retirado (§9.29) y las cajas que el reparto se lleva a otra tienda («Avisa a…», al apuntar la reposición la tienda que las recibe).
+- **Atascados** (§9.23, sin cambios en las pantallas): al entregarlos, restan en la tienda de origen y suman en la que los ha pedido. Si van al almacén, suman en el almacén. Si los pidió una tienda por envío, entran en ella al confirmar ese envío.
+
+### 9.29 «Retirar producto»: `retirar_producto(id_cliente, producto_id, formato_id, cantidad, motivo, texto?)` 🧪 (T-0026)
+Solo en las tiendas con `ventas_tienda_activa` (si no, `NO_AUTORIZADO`, como las ventas). Decisión del coordinador del 23/12/2026: solo por orden de Administración, por mal estado o devolución, u otros con el motivo escrito.
+```
+retirar_producto(id_cliente, producto_id, formato_id, cantidad /* 1 a 999 */, motivo /* "administracion" | "mal_estado" | "otros" */, texto?)
+→ { retiradas: [ { id, producto_id, formato_id, texto: "Amnesia 2g", cantidad, motivo, motivo_texto, nombre, a_las: "12:00" } ], ya_guardada }
+```
+- Resta `cantidad` del stock de la tienda en ese momento (movimiento «retirada»). Quién: la persona en turno (como las ventas; si no hay, `SIN_PERSONA`).
+- `texto`: obligatorio con `otros` (**10 letras como mínimo**, 200 como mucho); con los otros dos, opcional.
+- El mismo `id_cliente` otra vez: devuelve lo mismo sin restar otra vez (`ya_guardada: true`).
+- `retiradas`: lo retirado hoy en esa tienda, en orden.
+- Errores: `DATOS_NO_VALIDOS` («Elige el producto y el formato de la lista.», «Cuántas cajas: de 1 a 999.», «Elige por qué: …»), `MOTIVO_OBLIGATORIO` («Escribe por qué lo retiras (10 letras como mínimo).»), `SIN_PERSONA`, `SIN_JORNADA`, `NO_AUTORIZADO`.
+- **Administración** puede leer la tabla `retiradas_tienda` (centro, fecha, producto, formato, cantidad, motivo, texto, nombre, a qué hora).
