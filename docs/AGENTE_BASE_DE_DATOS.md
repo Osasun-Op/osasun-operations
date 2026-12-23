@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.93 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.94 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,27 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0024 · parte B (el servidor con el stock de la app, apagado) está en el PR #64, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0026 (Rentería y Donosti, un solo stock) está en el PR #65, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0026 (fusionada en el PR #65; solo en pruebas, producción espera): Rentería y Donosti, un solo stock (GIPUZKOA), en pruebas
+
+**Contexto:** decisiones del propietario del 22/12/2026 en la conversación: un solo stock para las dos, con ventas y caja de cada una («lo de Rentería y Donosti me parece bien así»); recuento conjunto, opción A (la suma de las dos se da por buena, sin segunda vuelta) y el correo con Gipuzkoa junto; «lo que se manda a GIPUZKOA… tendría que ser hasta que en Rentería marcan envío recibido y ya pasa a stock de Gipuzkoa». El coordinador: «sigue con la T-0026… como te aprobó el propietario». El ticket no está en el repositorio: trabajé con esos mensajes.
+
+**Lo hecho:**
+1. **Migración `20261222220012_gipuzkoa_un_solo_stock`:**
+   - el ajuste `grupo_stock` (Rentería y Donosti → GIPUZKOA) y `motor.unidad_stock`, `miembros_stock`, `recuento_conjunto`, `nombre_grupo`;
+   - `stock_tienda` y `lineas_recuento` del grupo;
+   - recuento conjunto: `contar_cajas_de` (sin segunda vuelta con las dos activas), `motor.fijar_recuento_grupo` (la suma, una vez al día; `recuentos_tienda.grupo_fijado_en`), `terminar_recuento_de`, `recuento_de` (`grupo`), `grupo_recuento_json`;
+   - el correo: `correo_tiendas` con `recuento_correo_grupo`;
+   - el envío recibido: `confirmar_envio_de` llama a `motor.recibir_envio_stock` (movimiento «envio», `movimientos_stock_tienda.bolsa_tienda_id`);
+   - `en_camino_tiendas` (el envío hasta confirmarlo; sin pedidos de cliente; Gipuzkoa junto) y `datos_hoja_app` (las tiendas por su stock).
+2. **Un fallo de la T-0024 · parte B, arreglado aquí:** el envío va al destino GIPUZKOA (no es tienda), así que no contaba como en camino; y los pedidos de cliente contaban como stock en camino.
+3. **Pruebas:** la 59 es nueva (16 comprobaciones); la 54 (Donosti sola) sigue igual. Suite local: 1654 OK; fallan solo la 17 y la 37, por la fecha. Deno: 183 OK (el servidor no cambia).
+4. **Vuelta atrás del servidor (por el reparto real con el ajuste apagado):** las versiones lista_stock v9, catalogo v10, guardar_reparto v16 y guardar_pedido_cliente v6 ya llevan la parte B (commit 6ff09d8); el servidor de antes de la parte B es el de `3f5992b`. Las dos, preparadas desde git.
+
+**Entrega:** PR **«T-0026 — Rentería y Donosti, un solo stock»** (#65). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1302,3 +1322,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.91 | 16/12/2026 | T-0023 · parte A (recuento del almacén en la app, apagado hasta el cambio), fusionada en el PR #62. |
 | 1.92 | 22/12/2026 | T-0024 · parte A (stock del almacén con movimientos, apagado hasta el cambio), fusionada en el PR #63. §4: las pruebas que se pasan en pruebas valen con la jornada del día ya creada y con trabajo real. |
 | 1.93 | 22/12/2026 | T-0024 · parte B (el servidor con el stock de la app, producción a mano y nombres de la hoja con gramos, apagado hasta el cambio), fusionada en el PR #64. |
+| 1.94 | 22/12/2026 | T-0026 (Rentería y Donosti, un solo stock: envío recibido al stock, en camino hasta confirmarlo, recuento conjunto y correo), fusionada en el PR #65. |
