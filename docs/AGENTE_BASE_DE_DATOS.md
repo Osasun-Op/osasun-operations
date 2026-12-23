@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.94 · **Fecha:** 22/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.95 · **Fecha:** 23/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,36 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0026 (Rentería y Donosti, un solo stock) está en el PR #65, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0026, segunda parte (lo que entra y sale del stock de las tiendas), está en el PR #66, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0026 · SEGUNDA PARTE (fusionada en el PR #66; solo en pruebas, producción espera): lo que entra y sale del stock de las tiendas (reparto recibido, «Retirar producto» y atascados), en pruebas
+
+**Contexto:** el coordinador, 23/12/2026, tras revisar el PR #65: «Fusiónalo y sigue con lo que falta de la T-0026 (ticket claude/tickets/T-0026.md), sin preguntar»:
+1. lo recibido en las tiendas, con la misma regla que el envío de Gipuzkoa, sin otro botón de entradas;
+2. «Retirar producto» en la tablet;
+3. los atascados, que restan en el origen y suman en el destino al entregarse, sin cambiar pantallas.
+
+Todo detrás de los ajustes de siempre. El archivo del ticket no está en el repositorio: trabajé con ese mensaje.
+
+**Lo hecho:**
+1. **Migración `20261223100012_stock_tiendas_entradas_salidas`:**
+   - motivos nuevos (`reparto`, `traspaso`, `retirada`, `atascado`);
+   - `movimientos_stock_tienda.retirada_id` y `atascado_id`, y la tabla `retiradas_tienda` (la lee Administración);
+   - `motor.recibir_envio_stock` sirve para el reparto y el envío:
+     - lo recibido;
+     - lo de otra tienda (R1e) resta en el origen;
+     - los atascados pedidos por envío entran en la tienda;
+     - arregla `destino_envio`, que en el reparto daba vacío;
+   - `apuntar_reposicion_de` la llama;
+   - `motor.atascado_stock`, llamada desde `atascado_entregado`;
+   - `movimientos_stock_almacen` con los atascados que entran y salen del almacén;
+   - `en_camino_tiendas`: la bolsa a una tienda con ventas en la tablet, hasta la reposición, y la bolsa de cada destino por separado;
+   - `retirar_producto` (`motor.retirar_producto_de`, `retiradas_json`).
+2. **Pruebas:** la 60 es nueva (21 comprobaciones). Suite local: 1675 OK; fallan solo la 17 y la 37, por la fecha.
+
+**Entrega:** PR **«T-0026 — Lo que entra y sale del stock de las tiendas»** (#66). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1323,3 +1352,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.92 | 22/12/2026 | T-0024 · parte A (stock del almacén con movimientos, apagado hasta el cambio), fusionada en el PR #63. §4: las pruebas que se pasan en pruebas valen con la jornada del día ya creada y con trabajo real. |
 | 1.93 | 22/12/2026 | T-0024 · parte B (el servidor con el stock de la app, producción a mano y nombres de la hoja con gramos, apagado hasta el cambio), fusionada en el PR #64. |
 | 1.94 | 22/12/2026 | T-0026 (Rentería y Donosti, un solo stock: envío recibido al stock, en camino hasta confirmarlo, recuento conjunto y correo), fusionada en el PR #65. |
+| 1.95 | 23/12/2026 | T-0026, segunda parte (reparto recibido, «Retirar producto» y atascados en el stock de las tiendas), fusionada en el PR #66. |
