@@ -91,10 +91,10 @@ Ninguna nueva. La T-0028 (correo de cierre del almacén con inicio, fin y minuto
 **Lo hecho:**
 1. **Migración `20261224100012_cierre_almacen_tiempos`:**
    - `motor.tramos_tarea`: los tramos en curso de una tarea en el turno, con lo que ya guarda el registro (`tarea_iniciada` hasta `tarea_pausada`, `problema_abierto`, `tarea_terminada` o `tarea_cancelada`). Con eso salen los minutos trabajados; no hizo falta el «con pausas» de reloj. Los avisos van en el orden en que se guardaron: la pausa de fin de turno lleva la hora de fin (13:00:00) aunque se guarde después de volver a poner la tarea en curso (13:00:21 el 23/12), y por hora salía 295 min en vez de 49 por la tarde;
-   - `motor.tiempo_tarea_cierre`, `motor.tiempo_cierre_texto` y `motor.empezado_cierre_json`;
+   - `motor.tiempo_tarea_cierre`, `motor.tiempo_cierre_texto` y `motor.empezado_cierre_json` (las referencias, también con minutos trabajados: sin los ratos en que la tarea estuvo parada; el propietario, 24/12/2026, tras la duda 2 del PR);
    - `contenido_cierre`: en el almacén, `hecho` con inicio, fin, minutos y pausas, por orden de inicio, y `empezado` (nuevo);
    - `texto_cierre`: HECHO por orden de inicio con lo terminado y lo empezado («SIN TERMINAR»), y el apartado EMPEZADO SIN TERMINAR, referencia por referencia y lo que queda. Sin `empezado` (tiendas y cierres antiguos), como antes.
-2. **Pruebas:** la 61 es nueva (9 comprobaciones), con un turno de ejemplo y el caso del 23/12. En pruebas, la vista previa del 23/12 con los datos reales: por la mañana, la producción para el stock 11:30 – 13:00 · 74 min (1 pausa) con V2 4g, 29 cajas; por la tarde, 17:06 – 17:55 · 49 min con 3 referencias y 22 cajas (van 4 de 8). Suite local: 1684 OK; fallan solo la 17 y la 37, por la fecha.
+2. **Pruebas:** la 61 es nueva (9 comprobaciones), con un turno de ejemplo, una referencia con un pedido en medio (70 min trabajados, no 85) y el caso del 23/12. En pruebas, la vista previa del 23/12 con los datos reales: por la mañana, la producción para el stock 11:30 – 13:00 · 74 min (1 pausa) con V2 4g, 29 cajas; por la tarde, 17:06 – 17:55 · 49 min con 3 referencias y 22 cajas (van 4 de 8). Suite local: 1684 OK; fallan solo la 17 y la 37, por la fecha.
 
 **Entrega:** PR **«T-0028 — Correo de cierre del almacén: inicio, fin y minutos de cada tarea, y lo empezado sin terminar»** (#67). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 

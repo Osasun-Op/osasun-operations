@@ -82,12 +82,14 @@ begin
   perform pg_temp.terminar('Prueba61 Producción del reparto', '10:00');
   -- La producción para el stock: una referencia hecha, otra a medias; se para para el pedido y sigue hasta el fin del turno.
   perform pg_temp.iniciar('Prueba61 Producción para el stock', '10:00');
-  perform pg_temp.referencia('Prueba61 Amnesia', 10, '10:05', '10:40');
+  -- Amnesia se empieza a las 10:05; a las 11:00 entra el pedido de cliente (15 min) y Amnesia se acaba a las 11:30:
+  -- 70 min trabajados en ella (85 de reloj), y los 15 del pedido, en el pedido.
   perform pg_temp.pausar('Prueba61 Producción para el stock', '11:00', 'Prueba61 Pedido de cliente');
   perform pg_temp.iniciar('Prueba61 Pedido de cliente', '11:00');
   perform pg_temp.terminar('Prueba61 Pedido de cliente', '11:15');
   perform pg_temp.iniciar('Prueba61 Producción para el stock', '11:15');
-  perform pg_temp.referencia('Prueba61 Kush', 2, '11:20', null);
+  perform pg_temp.referencia('Prueba61 Amnesia', 10, '10:05', '11:30');
+  perform pg_temp.referencia('Prueba61 Kush', 2, '11:35', null);
   -- El caso del 23/12: se para a las 12:58 y se vuelve a poner en curso a las 13:00:21, ya pasada la hora; la pausa de
   -- fin de turno se guarda después pero con la hora de fin (13:00:00). Ese tramo dura 0 y no se arrastra a la tarde.
   perform pg_temp.pausar('Prueba61 Producción para el stock', '12:58', 'Prueba61 Pedido de cliente');
@@ -116,8 +118,8 @@ begin
     and x ->> 'inicio' = '10:00' and x ->> 'fin' = '13:00' and (x ->> 'minutos')::int = 163 and (x ->> 'pausas')::int = 2
     and not (x ->> 'en_curso')::boolean
     and (select estado from public.tareas where id = pg_temp.tarea('Prueba61 Producción para el stock')) = 'pendiente', x::text);
-  perform pg_temp.comprobar('… con lo hecho referencia por referencia y lo que queda',
-    x -> 'hecho' = '[{"producto": "Prueba61 Amnesia", "formato": "2g", "cajas": 10, "inicio": "10:05", "fin": "10:40", "minutos": 35}]'
+  perform pg_temp.comprobar('… con lo hecho referencia por referencia (70 min trabajados en Amnesia, sin los 15 del pedido) y lo que queda',
+    x -> 'hecho' = '[{"producto": "Prueba61 Amnesia", "formato": "2g", "cajas": 10, "inicio": "10:05", "fin": "11:30", "minutos": 70, "pausas": 1}]'
     and x -> 'pendiente' = '[{"producto": "Prueba61 Kush", "formato": "4g", "cajas": 3, "hechas": 2},
                              {"producto": "Prueba61 Gelato", "formato": "10g", "cajas": 6, "hechas": 0}]'
     and (x ->> 'cajas')::int = 10 and (x ->> 'referencias')::int = 3 and (x ->> 'referencias_hechas')::int = 1, x::text);
@@ -134,7 +136,7 @@ begin
     t like E'%\nEMPEZADO SIN TERMINAR\n'
             '- Prueba61 Producción para el stock: 10:00 – 13:00 · 163 min (2 pausas)\n'
             '  Hecho en este turno:\n'
-            '  · Prueba61 Amnesia 2g: 10 cajas · 10:05 – 10:40 · 35 min\n'
+            '  · Prueba61 Amnesia 2g: 10 cajas · 10:05 – 11:30 · 70 min (1 pausa)\n'
             '  Queda pendiente:\n'
             '  · Prueba61 Kush 4g: 3 cajas (2 ya hechas)\n'
             '  · Prueba61 Gelato 10g: 6 cajas\n'

@@ -99,13 +99,20 @@ as $$
               'hecho', coalesce((
                 select jsonb_agg(jsonb_build_object(
                          'producto', e.producto, 'formato', e.formato, 'cajas', e.cantidad_hecha,
-                         'inicio', motor.hora_texto(least(greatest(coalesce(e.iniciado_en, e.terminado_en), x.desde), e.terminado_en)),
-                         'fin', motor.hora_texto(e.terminado_en),
-                         'minutos', round(extract(epoch from (e.terminado_en - least(greatest(coalesce(e.iniciado_en, e.terminado_en), x.desde), e.terminado_en))) / 60)::int)
+                         'inicio', motor.hora_texto(i.ini), 'fin', motor.hora_texto(e.terminado_en),
+                         -- Minutos trabajados en la referencia: sin los ratos en que la tarea estuvo parada por otra.
+                         'minutos', case when o.n > 0 then round(extract(epoch from o.dur) / 60)::int
+                                         else round(extract(epoch from (e.terminado_en - i.ini)) / 60)::int end,
+                         'pausas', greatest(o.n - 1, 0))
                        order by e.terminado_en, e.orden_sugerido)
                   from public.tarea_elementos e
                  -- Una referencia empezada en el turno anterior cuenta desde que se volvió a la tarea en este.
                  cross join (select coalesce((select min(r.inicio) from motor.tramos_tarea(t.id, p_desde, p_hasta) r), p_desde) as desde) x
+                 cross join lateral (select least(greatest(coalesce(e.iniciado_en, e.terminado_en), x.desde), e.terminado_en) as ini) i
+                 cross join lateral (
+                   select count(*)::int as n, sum(least(r.fin, e.terminado_en) - greatest(r.inicio, i.ini)) as dur
+                     from motor.tramos_tarea(t.id, p_desde, p_hasta) r
+                    where r.inicio < e.terminado_en and r.fin > i.ini) o
                  where e.tarea_id = t.id and e.estado = 'hecho' and e.terminado_en > p_desde and e.terminado_en <= p_hasta), '[]'::jsonb),
               'pendiente', coalesce((
                 select jsonb_agg(jsonb_build_object('producto', e.producto, 'formato', e.formato,
@@ -356,7 +363,9 @@ begin
           for y in select * from jsonb_array_elements(x -> 'hecho') loop
             t := t || '  · ' || (y ->> 'producto') || coalesce(' ' || (y ->> 'formato'), '') || ': ' || (y ->> 'cajas') || ' cajas · '
                  || coalesce(y ->> 'inicio', '?') || ' – ' || coalesce(y ->> 'fin', '?')
-                 || coalesce(' · ' || (y ->> 'minutos') || ' min', '') || E'\n';
+                 || coalesce(' · ' || (y ->> 'minutos') || ' min', '')
+                 || case when coalesce((y ->> 'pausas')::int, 0) = 1 then ' (1 pausa)'
+                         when coalesce((y ->> 'pausas')::int, 0) > 1 then ' (' || (y ->> 'pausas') || ' pausas)' else '' end || E'\n';
           end loop;
         end if;
         if jsonb_array_length(x -> 'pendiente') > 0 then

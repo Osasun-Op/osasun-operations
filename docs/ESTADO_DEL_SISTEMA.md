@@ -509,7 +509,7 @@ Con `stock_almacen_activo` en true, todo lo que lee el stock del almacén de la 
 
 ### Correo de cierre del almacén: inicio, fin y minutos (T-0028, PR #67; propietario, 24/12/2026)
 - **HECHO, por orden de inicio:** todo lo trabajado en el turno, cada tarea con «inicio – fin · N min». Los minutos son los **trabajados**: si la tarea se paró por otra en medio (la producción para el stock, que se para para el recuento), la pausa no cuenta y se dice «(1 pausa)». Se calculan con lo que ya guarda el registro (empezar, pausar, problema, terminar).
-- **Lo empezado sin terminar** sale también en HECHO, marcado «SIN TERMINAR», y en su apartado, **EMPEZADO SIN TERMINAR**: lo hecho en el turno referencia por referencia (producto, formato, cajas, inicio – fin · N min) y lo que queda pendiente. El caso del 23/12: la producción para el stock (tiempo libre), 4 de 8 referencias y 51 cajas, no salía en ningún correo.
+- **Lo empezado sin terminar** sale también en HECHO, marcado «SIN TERMINAR», y en su apartado, **EMPEZADO SIN TERMINAR**: lo hecho en el turno referencia por referencia (producto, formato, cajas, inicio – fin · N min trabajados, sin las pausas, que salen en la tarea que entró) y lo que queda pendiente. El caso del 23/12: la producción para el stock (tiempo libre), 4 de 8 referencias y 51 cajas, no salía en ningún correo.
 - **El asunto y el resto del correo, igual.** El asunto sigue contando solo lo terminado. El cierre de las tiendas y los cierres ya guardados se escriben como antes.
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
