@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.95 · **Fecha:** 23/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.96 · **Fecha:** 24/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,23 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0026, segunda parte (lo que entra y sale del stock de las tiendas), está en el PR #66, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0028 (correo de cierre del almacén con inicio, fin y minutos de cada tarea, y lo empezado sin terminar) está en el PR #67, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0028 (fusionada en el PR #67; solo en pruebas, producción espera): correo de cierre del almacén con inicio, fin y minutos de cada tarea, y lo empezado sin terminar, en pruebas
+
+**Contexto:** decisión del propietario, 24/12/2026, por el coordinador: en el cierre del almacén, cada tarea con «inicio – fin · N min» (minutos trabajados si se paró por otra), lo empezado sin terminar en un apartado propio (el caso del 23/12: la producción para el stock, 4 de 8 referencias y 51 cajas, no salía en ningún correo), y el asunto y el resto, igual. El propietario añadió: «Necesito que salga por orden todo lo que ha hecho en el turno, con su hora de inicio, fin y duración».
+
+**Lo hecho:**
+1. **Migración `20261224100012_cierre_almacen_tiempos`:**
+   - `motor.tramos_tarea`: los tramos en curso de una tarea en el turno, con lo que ya guarda el registro (`tarea_iniciada` hasta `tarea_pausada`, `problema_abierto`, `tarea_terminada` o `tarea_cancelada`). Con eso salen los minutos trabajados; no hizo falta el «con pausas» de reloj;
+   - `motor.tiempo_tarea_cierre`, `motor.tiempo_cierre_texto` y `motor.empezado_cierre_json`;
+   - `contenido_cierre`: en el almacén, `hecho` con inicio, fin, minutos y pausas, por orden de inicio, y `empezado` (nuevo);
+   - `texto_cierre`: HECHO por orden de inicio con lo terminado y lo empezado («SIN TERMINAR»), y el apartado EMPEZADO SIN TERMINAR, referencia por referencia y lo que queda. Sin `empezado` (tiendas y cierres antiguos), como antes.
+2. **Pruebas:** la 61 es nueva (9 comprobaciones), con un turno de ejemplo. Suite local: 1684 OK; fallan solo la 17 y la 37, por la fecha.
+
+**Entrega:** PR **«T-0028 — Correo de cierre del almacén: inicio, fin y minutos de cada tarea, y lo empezado sin terminar»** (#67). Se fusiona con el «sí» del propietario a ese PR. No se pasa a producción.
 
 ---
 
@@ -1353,3 +1369,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.93 | 22/12/2026 | T-0024 · parte B (el servidor con el stock de la app, producción a mano y nombres de la hoja con gramos, apagado hasta el cambio), fusionada en el PR #64. |
 | 1.94 | 22/12/2026 | T-0026 (Rentería y Donosti, un solo stock: envío recibido al stock, en camino hasta confirmarlo, recuento conjunto y correo), fusionada en el PR #65. |
 | 1.95 | 23/12/2026 | T-0026, segunda parte (reparto recibido, «Retirar producto» y atascados en el stock de las tiendas), fusionada en el PR #66. |
+| 1.96 | 24/12/2026 | T-0028 (correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden, y lo empezado sin terminar), fusionada en el PR #67. |
