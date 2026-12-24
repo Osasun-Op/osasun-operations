@@ -88,6 +88,10 @@ begin
   perform pg_temp.terminar('Prueba61 Pedido de cliente', '11:15');
   perform pg_temp.iniciar('Prueba61 Producción para el stock', '11:15');
   perform pg_temp.referencia('Prueba61 Kush', 2, '11:20', null);
+  -- El caso del 23/12: se para a las 12:58 y se vuelve a poner en curso a las 13:00:21, ya pasada la hora; la pausa de
+  -- fin de turno se guarda después pero con la hora de fin (13:00:00). Ese tramo dura 0 y no se arrastra a la tarde.
+  perform pg_temp.pausar('Prueba61 Producción para el stock', '12:58', 'Prueba61 Pedido de cliente');
+  perform pg_temp.iniciar('Prueba61 Producción para el stock', '13:00:21');
 
   -- El turno se cierra a las 13:05: lo no obligatorio en curso se pausa a la hora de fin (13:00), como siempre.
   v_c := motor.generar_cierre((select id from public.jornadas where persona_id = pg_temp.op() and fecha = '2027-03-10'),
@@ -107,28 +111,28 @@ begin
     (c -> 'hecho')::text);
 
   x := c -> 'empezado' -> 0;
-  perform pg_temp.comprobar('La producción para el stock a medias sale en «empezado»: 10:00 – 13:00, 165 min trabajados, 1 pausa',
+  perform pg_temp.comprobar('La producción para el stock a medias sale en «empezado»: 10:00 – 13:00, 163 min trabajados, 2 pausas',
     jsonb_array_length(c -> 'empezado') = 1 and x ->> 'titulo' = 'Prueba61 Producción para el stock'
-    and x ->> 'inicio' = '10:00' and x ->> 'fin' = '13:00' and (x ->> 'minutos')::int = 165 and (x ->> 'pausas')::int = 1
+    and x ->> 'inicio' = '10:00' and x ->> 'fin' = '13:00' and (x ->> 'minutos')::int = 163 and (x ->> 'pausas')::int = 2
     and not (x ->> 'en_curso')::boolean
     and (select estado from public.tareas where id = pg_temp.tarea('Prueba61 Producción para el stock')) = 'pendiente', x::text);
   perform pg_temp.comprobar('… con lo hecho referencia por referencia y lo que queda',
     x -> 'hecho' = '[{"producto": "Prueba61 Amnesia", "formato": "2g", "cajas": 10, "inicio": "10:05", "fin": "10:40", "minutos": 35}]'
     and x -> 'pendiente' = '[{"producto": "Prueba61 Kush", "formato": "4g", "cajas": 3, "hechas": 2},
                              {"producto": "Prueba61 Gelato", "formato": "10g", "cajas": 6, "hechas": 0}]'
-    and (x ->> 'cajas')::int = 10, x::text);
+    and (x ->> 'cajas')::int = 10 and (x ->> 'referencias')::int = 3 and (x ->> 'referencias_hechas')::int = 1, x::text);
 
   perform pg_temp.comprobar('Texto: HECHO por orden de inicio, con «inicio – fin · N min» y lo empezado marcado',
     t like E'%\nHECHO\n'
             '- 08:35 – 08:50 · 15 min · Prueba61 Prepara el reparto\n'
             '- 08:50 – 10:00 · 50 min (1 pausa) · Prueba61 Producción del reparto\n'
             '- 09:00 – 09:20 · 20 min · Prueba61 Recuento\n'
-            '- 10:00 – 13:00 · 165 min (1 pausa) · Prueba61 Producción para el stock · SIN TERMINAR (1 de 3 referencias, 10 cajas)\n'
+            '- 10:00 – 13:00 · 163 min (2 pausas) · Prueba61 Producción para el stock · SIN TERMINAR (en este turno, 1 referencia y 10 cajas; van 1 de 3)\n'
             '- 11:00 – 11:15 · 15 min · Prueba61 Pedido de cliente\n'
             '\nEMPEZADO SIN TERMINAR\n%', t);
   perform pg_temp.comprobar('Texto: el apartado EMPEZADO SIN TERMINAR, referencia por referencia, antes de NO HECHO',
     t like E'%\nEMPEZADO SIN TERMINAR\n'
-            '- Prueba61 Producción para el stock: 10:00 – 13:00 · 165 min (1 pausa)\n'
+            '- Prueba61 Producción para el stock: 10:00 – 13:00 · 163 min (2 pausas)\n'
             '  Hecho en este turno:\n'
             '  · Prueba61 Amnesia 2g: 10 cajas · 10:05 – 10:40 · 35 min\n'
             '  Queda pendiente:\n'

@@ -17,7 +17,9 @@
 -- (ídem).
 
 -- Tramos en curso de una tarea dentro de (p_desde, p_hasta]. Un tramo empieza con «tarea_iniciada» y acaba con el
--- primer aviso que la saca de en curso; si sigue abierta, acaba en p_hasta.
+-- primer aviso que la saca de en curso; si sigue abierta, acaba en p_hasta. Los avisos van en el orden en que se
+-- guardaron (no por su hora): la pausa de fin de turno lleva la hora de fin del turno (13:00:00) aunque se guarde al
+-- generar el cierre, después de que la tarea se volviera a poner en curso (13:00:21 el 23/12). Un tramo así dura 0.
 create or replace function motor.tramos_tarea(p_tarea uuid, p_desde timestamptz, p_hasta timestamptz)
 returns table (inicio timestamptz, fin timestamptz, abierto boolean)
 language sql
@@ -32,11 +34,12 @@ as $$
      where r.tarea_id = p_tarea
        and r.tipo in ('tarea_iniciada', 'tarea_pausada', 'tarea_terminada', 'tarea_cancelada', 'problema_abierto')),
   g as (
-    select ev.*, sum(case when ev.empieza then 0 else 1 end) over (order by ev.en, ev.id)
+    select ev.*, sum(case when ev.empieza then 0 else 1 end) over (order by ev.id)
                  - case when ev.empieza then 0 else 1 end as grupo
       from ev),
   tr as (
-    select min(g.en) filter (where g.empieza) as ini, max(g.en) filter (where not g.empieza) as fin
+    select min(g.en) filter (where g.empieza) as ini,
+           greatest(max(g.en) filter (where not g.empieza), min(g.en) filter (where g.empieza)) as fin
       from g group by g.grupo having bool_or(g.empieza))
   select greatest(tr.ini, p_desde), least(coalesce(tr.fin, p_hasta), p_hasta), tr.fin is null or tr.fin > p_hasta
     from tr
@@ -112,7 +115,9 @@ as $$
                   from public.tarea_elementos e
                  where e.tarea_id = t.id and e.estado <> 'hecho'), '[]'::jsonb),
               'cajas', (select coalesce(sum(e.cantidad_hecha), 0)::int from public.tarea_elementos e
-                         where e.tarea_id = t.id and e.estado = 'hecho' and e.terminado_en > p_desde and e.terminado_en <= p_hasta))
+                         where e.tarea_id = t.id and e.estado = 'hecho' and e.terminado_en > p_desde and e.terminado_en <= p_hasta),
+              'referencias', (select count(*)::int from public.tarea_elementos e where e.tarea_id = t.id),
+              'referencias_hechas', (select count(*)::int from public.tarea_elementos e where e.tarea_id = t.id and e.estado = 'hecho'))
     from public.tareas t where t.id = p_tarea;
 $$;
 
@@ -333,10 +338,11 @@ begin
       order by (v.x ->> 'inicio_en')::timestamptz nulls last, v.k, v.n loop
       t := t || '- ' || motor.tiempo_cierre_texto(x) || ' · ' || (x ->> 'titulo')
            || case when x ? 'pendiente'
-                   then ' · SIN TERMINAR' || case when jsonb_array_length(x -> 'hecho') + jsonb_array_length(x -> 'pendiente') > 0
-                                                  then ' (' || jsonb_array_length(x -> 'hecho') || ' de '
-                                                       || (jsonb_array_length(x -> 'hecho') + jsonb_array_length(x -> 'pendiente'))
-                                                       || ' referencias, ' || (x ->> 'cajas') || ' cajas)' else '' end
+                   then ' · SIN TERMINAR' || case when (x ->> 'referencias')::int > 0
+                                                  then ' (en este turno, ' || jsonb_array_length(x -> 'hecho')
+                                                       || case when jsonb_array_length(x -> 'hecho') = 1 then ' referencia' else ' referencias' end
+                                                       || ' y ' || (x ->> 'cajas') || ' cajas; van ' || (x ->> 'referencias_hechas')
+                                                       || ' de ' || (x ->> 'referencias') || ')' else '' end
                    else coalesce(' → ' || (x ->> 'resultado'), '') end || E'\n';
     end loop;
 
