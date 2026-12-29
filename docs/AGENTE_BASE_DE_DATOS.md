@@ -90,7 +90,7 @@ Ninguna nueva. La T-0029 (los refrescos de las pantallas, rápidos; PR #69) y la
 
 **Lo hecho:**
 1. **Servidor (`lista_stock`, `_compartido/r3.ts`):** `repartirGranel` y `limitarPorGranel`, solo con el stock de la app. El granel de las categorías es el de sus variedades junto, el que ya se usaba.
-2. **Migración `@@MIG31@@`:** `motor.pedir_lista_stock`, llamada desde `tarea_activa`: al llegar la tarea quita lo que quedaba sin empezar y pide `lista_stock` con una solicitud interna (`net.http_post`, como los correos). `servidor_preparar` y `servidor_guardar_stock`: con el stock de la app, «ya calculada» es que le quedan referencias sin empezar; lo hecho se queda en su lote (`manana`) y lo nuevo va en otro (`manana:2`). `servidor_guardar_stock` acepta en `p_faltas` también `{ producto, texto }`: un aviso por producto y día, que se pone al día si sigue sin empezar.
+2. **Migración `20261229180507_granel_produccion_stock`:** `motor.pedir_lista_stock`, llamada desde `tarea_activa`: al llegar la tarea quita lo que quedaba sin empezar y pide `lista_stock` con una solicitud interna (`net.http_post`, como los correos). `servidor_preparar` y `servidor_guardar_stock`: con el stock de la app, «ya calculada» es que le quedan referencias sin empezar; lo hecho se queda en su lote (`manana`) y lo nuevo va en otro (`manana:2`). `servidor_guardar_stock` acepta en `p_faltas` también `{ producto, texto }`: un aviso por producto y día, que se pone al día si sigue sin empezar.
 3. **Pruebas:** R3-28 a R3-33 en `r3_test.ts` (BZ1, granel de sobra y 0, entre otras) y la SQL 64 (16 comprobaciones).
 4. **Sin cambios en Lovable:** la pantalla ya enseña el motivo y las faltas como llegan.
 
