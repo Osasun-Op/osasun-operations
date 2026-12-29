@@ -1,8 +1,8 @@
 # OSASUN OPERATIONS — Estado del sistema y decisiones
 
-**Versión:** 1.94 · **Fecha:** 24/12/2026 · **Estado:**
+**Versión:** 1.95 · **Fecha:** 29/12/2026 · **Estado:**
 - **Almacén:** en uso real en el entorno de pruebas. El recuento del almacén en la app (T-0023 · parte A, PR #62) el stock con movimientos (entradas, producción, salidas, recuento de lo movido, merma y datos del +35 %; T-0024 · parte A, PR #63) y el servidor con el stock de la app (R1, R3, R4, sin granel y pedidos con los nombres del catálogo, y la producción a mano; T-0024 · parte B, PR #64) están hechos pero apagados (`stock_almacen_activo` en false): se sigue contando en la hoja.
-- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (92 migraciones; la última, el correo de cierre del almacén con inicio, fin y minutos de cada tarea, T-0028, PR #67; antes, lo que entra y sale del stock de las tiendas, T-0026 segunda parte, PR #66; antes, Rentería y Donosti como un solo stock, T-0026, PR #65; antes, el servidor con el stock de la app, apagado, T-0024 · parte B, PR #64; antes, el stock del almacén con movimientos, PR #63, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
+- **Tiendas:** en prueba en Basauri, Portugalete y Rentería, en el entorno de pruebas (93 migraciones; la última, lo que va de camino a las tiendas, rápido, urgencia del 29/12/2026, PR #68; antes, el correo de cierre del almacén con inicio, fin y minutos de cada tarea, T-0028, PR #67; antes, lo que entra y sale del stock de las tiendas, T-0026 segunda parte, PR #66; antes, Rentería y Donosti como un solo stock, T-0026, PR #65; antes, el servidor con el stock de la app, apagado, T-0024 · parte B, PR #64; antes, el stock del almacén con movimientos, PR #63, el recuento del almacén en la app, PR #62, los packs con cajas de producto fijo, PR #60, y el recuento de cajas y el cierre de caja con los totales de la app, PR #59; las ventas en la tablet, PR #58, siguen apagadas en todas las tiendas; «Explica…» activa desde el 14/12, PR #56).
 - **Producción:** montada y sin usar, sin lo de tiendas. Espera a que el propietario dé por probado lo de tiendas.
 - **Cómo se trabaja desde el 07/11/2026:** con tickets (T-XXXX). Ver §11.
 
@@ -512,6 +512,11 @@ Con `stock_almacen_activo` en true, todo lo que lee el stock del almacén de la 
 - **Lo empezado sin terminar** sale también en HECHO, marcado «SIN TERMINAR», y en su apartado, **EMPEZADO SIN TERMINAR**: lo hecho en el turno referencia por referencia (producto, formato, cajas, inicio – fin · N min trabajados, sin las pausas, que salen en la tarea que entró) y lo que queda pendiente. El caso del 23/12: la producción para el stock (tiempo libre), 4 de 8 referencias y 51 cajas, no salía en ningún correo.
 - **El asunto y el resto del correo, igual.** El asunto sigue contando solo lo terminado. El cierre de las tiendas y los cierres ya guardados se escriben como antes.
 
+### Lo que va de camino a las tiendas, rápido (PR #68; urgencia del 29/12/2026)
+- **Qué pasó:** con el stock de la app encendido, abrir «Modificar reparto» daba error del servidor. La lectura del stock tardaba unos 5 s y a veces se cortaba por el límite de 8 s. De esos 5 s, 4,5 eran de «en camino»: buscaba el nombre de cada caja de todas las bolsas del histórico.
+- **Ahora** mira solo las bolsas que pueden ir de camino y busca cada nombre una vez. La lectura completa tarda alrededor de 1 s. **Ninguna regla cambia** y las cifras son las mismas.
+- **Los avisos en directo se juntan** (CONTRATOS §7.4): al guardar un reparto, la pantalla del operario pedía su tarea una vez por cada línea creada y saturaba la base de datos. El arreglo es de las pantallas y está pendiente en Lovable.
+
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
 - La pestaña real es **«STOCK ALMACEN DIARIO»**, sin tilde, y **no registra fecha**. Afecta a la verificación del recuento (R5, V1.1); se resolverá al llegar a la V1.1. En este documento, «STOCK ALMACÉN DIARIO» se refiere a esa pestaña.
@@ -736,3 +741,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.92 | 22/12/2026 | §9 (T-0026, PR #65): Rentería y Donosti, un solo stock (GIPUZKOA): envío recibido al stock, en camino hasta confirmarlo, recuento conjunto sin segunda vuelta (opción A del propietario) y correo con las dos juntas. Cabecera al día (90 migraciones). |
 | 1.93 | 23/12/2026 | §9 (T-0026 segunda parte, PR #66): lo recibido en el reparto entra en el stock al apuntar la reposición; «Retirar producto»; los atascados entregados mueven el stock; la bolsa va de camino hasta la reposición. Cabecera al día (91 migraciones). |
 | 1.94 | 24/12/2026 | §9 (T-0028, PR #67): correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden de inicio, y el apartado «Empezado sin terminar» con lo hecho referencia por referencia y lo que queda. Cabecera al día (92 migraciones). |
+| 1.95 | 29/12/2026 | §9 (urgencia, PR #68): lo que va de camino a las tiendas, rápido (mismas reglas y cifras), y los avisos en directo, juntos (pendiente en las pantallas). Cabecera al día (93 migraciones). |

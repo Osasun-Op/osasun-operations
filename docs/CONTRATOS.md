@@ -1,6 +1,10 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.46 · **Fecha:** 24/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.47 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.47 (urgencia del 29/12/2026) — para Lovable (pantallas del almacén, de la tienda y del panel): juntar los avisos en directo.** Ninguna función cambia.
+> 1. **§7.4: no llamar a la función por cada aviso.** Guardar un reparto crea más de 70 filas de golpe. El 29/12, la pantalla del operario pidió `tarea_activa` 56 veces en un segundo al guardarlo y otras 106 en un minuto al modificarlo; la base de datos se saturó y salió «canceling statement due to statement timeout». Ahora §7.4 dice cómo hacerlo: esperar 1 s sin avisos, una petición, y nunca dos a la vez.
+> 2. **`catalogo` y «Modificar reparto»:** `catalogo` contesta más rápido con el stock de la app (`servidor_stock_app`, de unos 5 s a alrededor de 1 s). Si aun así falla, la pantalla no puede enseñar el reparto guardado a 0: hay que volver a pedir también `reparto_de_hoy_detalle`.
 
 > **Cambios en 1.46 (T-0028) — para Lovable: nada obligatorio.** 🧪 = solo en pruebas. Cambia el correo de cierre del almacén y se añaden campos al `contenido` del cierre (§4.4); las pantallas no tienen que cambiar.
 > 1. **`contenido.hecho`** (almacén): cada tarea trae además `inicio`, `fin` («HH:MM»), `minutos` (trabajados, sin las pausas), `pausas` (cuántas veces se paró), `inicio_en` y `en_curso`, y va **por orden de inicio** (antes, por la hora de fin). `hora` sigue siendo la de fin.
@@ -1161,6 +1165,14 @@ await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo:
 
 ### 7.4 En directo (Realtime)
 Publicadas: `tareas` y `tarea_elementos`. Cada persona solo recibe los cambios que puede leer. Ante cualquier cambio, **volver a pedir la función** (`tarea_activa` o `estado_actual`); la pantalla no recalcula nada.
+
+**Los avisos llegan de uno en uno por fila, y pueden llegar más de 70 juntos** (guardar un reparto). No se llama a la función por cada aviso (29/12/2026):
+- esperar **1 segundo sin avisos nuevos** y pedirla **una vez**; si siguen llegando, como mucho una vez cada 3 segundos;
+- **nunca dos peticiones de refresco a la vez**: si llega un aviso con una en marcha, una sola más al terminar;
+- el refresco de cada minuto, el de volver a la pestaña y el de recuperar la conexión pasan por el mismo sitio;
+- si falla, dejar en pantalla lo último que se veía y reintentar a los 5, 10 y 20 segundos.
+
+En el ejemplo, `refrescar` es esa función que junta los avisos:
 ```js
 supabase.channel('jornada')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas', filter: `jornada_id=eq.${jornadaId}` }, refrescar)
