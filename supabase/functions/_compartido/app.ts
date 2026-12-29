@@ -36,6 +36,8 @@ export interface DatosApp {
     variedades?: { producto: string }[];
   }[];
   excluidos?: { producto: string; formato: string; motivo: string }[];
+  /** T-0031: gramos que necesita la producción del reparto de hoy que aún no está hecha. */
+  granel_reparto?: { producto: string; gramos: number }[];
 }
 
 type Rpc = <T = unknown>(nombre: string, args: Record<string, unknown>) => Promise<T>;
@@ -88,6 +90,7 @@ export function hojaDeApp(a: DatosApp): DatosHoja {
   return {
     productos, conteo, categorias, variedades: { INVERNADERO: [], INDOOR: [] },
     origen: "app", rotan, excluidos: a.excluidos ?? [],
+    granelReparto: Object.fromEntries((a.granel_reparto ?? []).map((g) => [norm(g.producto), Number(g.gramos)])),
   };
 }
 

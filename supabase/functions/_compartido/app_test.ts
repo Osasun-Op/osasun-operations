@@ -67,6 +67,7 @@ Deno.test("AP-02 hojaDeApp: productos con los nombres del catálogo, cajas del a
 
 Deno.test("AP-03 R3 con la app, como la hoja: Hash Uno 4 gr, 41,75 a la semana y 14 en todas partes (11 + 3) → contador −27,75 → 43 cajas", () => {
   const d = hojaDeApp(APP);
+  d.productos[0].granel = "200";   // T-0031: granel para las 43 (172 g)
   const r = calcularStock(d, { porcentaje: 35, excluidos: excluidosDe(d, []) });
   const hash = r.lista.find((e) => e.producto === "Hash Uno" && e.formato === "4 gr")!;
   assertEquals([hash.cajas, hash.categoria], [43, "Hash CBD"]);

@@ -1,6 +1,8 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.47 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.48 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.48 (T-0031) — para Lovable: nada.** 🧪 = solo en pruebas. `lista_stock` (§3.9) pide solo las cajas que salen con el granel que hay. La forma de la respuesta no cambia: `faltas` puede traer también «granel de BZ1 (unos 75 g)», y un elemento recortado lleva `pedidas` (las que pedía) y lo explica en `motivo`.
 
 > **Cambios en 1.47 (urgencia del 29/12/2026) — para Lovable (pantallas del almacén, de la tienda y del panel): juntar los avisos en directo.** Ninguna función cambia.
 > 1. **§7.4: no llamar a la función por cada aviso.** Guardar un reparto crea más de 70 filas de golpe. El 29/12, la pantalla del operario pidió `tarea_activa` 56 veces en un segundo al guardarlo y otras 106 en un minuto al modificarlo; la base de datos se saturó y salió «canceling statement due to statement timeout». Ahora §7.4 dice cómo hacerlo: esperar 1 s sin avisos, una petición, y nunca dos a la vez.
@@ -575,7 +577,8 @@ Botones «Retrasar 15 min» y «Retrasar 30 min» de la tarea de bolsas (bolsas 
 ### 3.9 `lista_stock` (función del servidor) ✅
 Lista de producción para el stock del almacén (R3, cola A). Se calcula una vez por turno.
 - **T-0024 · parte B:** con `stock_almacen_activo` en `true`, con el stock de la app (`REGLAS_CALCULO.md` §7.6) y no con la hoja. La respuesta tiene la misma forma, con los nombres del catálogo.
-- **Salida (operario):** `{ tarea, ya_calculado, lote, faltas, avisos, excluidos, datos_leidos_en }`. `faltas` = productos sin granel (se crea la tarea «Avisa a Administración: falta X»); `avisos` = datos que no se han podido calcular; `excluidos` = minis (MINI 10g) y vapers.
+- **Salida (operario):** `{ tarea, ya_calculado, lote, faltas, avisos, excluidos, datos_leidos_en }`. `faltas` = productos sin granel («X») y, con el stock de la app, los que tienen poco («granel de X (unos 75 g)», T-0031); con cada uno se crea la tarea «Avisa a Administración: falta …»; `avisos` = datos que no se han podido calcular; `excluidos` = minis (MINI 10g) y vapers.
+- **Solo lo que sale con el granel que hay** (T-0031, `REGLAS_CALCULO.md` §3.4.1): con el stock de la app, un elemento recortado trae `pedidas` (las cajas que pedía el +35 %) y su `motivo` acaba en «Haz 10 (pedía 17, no hay granel para más).».
 - **Salida (Administración, consulta):** `{ lista, faltas, avisos, excluidos, datos_leidos_en }`, sin guardar nada.
 - **Cajas de todas partes** (R1c, rehecha en la Tarea 14): el contador suma lo hecho desde el último recuento, resta lo que ha salido del almacén (los pedidos de Nacex salen del stock) y suma lo que va en camino a las tiendas (el reparto hasta las 23:30; el envío hasta las 11:59 del día siguiente). El elemento dice en `en_camino` las cajas en camino que la hoja aún no cuenta, y el `motivo` lo explica («Tienes +25 (con 6 hechas desde el recuento y 5 en camino a las tiendas)…»).
 - **Errores:** `SHEETS_NO_DISPONIBLE`, `ESTRUCTURA_SHEETS_CAMBIADA`, `SIN_TAREA`, `SIN_JORNADA`.

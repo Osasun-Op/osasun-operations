@@ -16,6 +16,7 @@ export interface ElementoStock {
   formato: string;
   categoria: string | null;
   cajas: number;
+  pedidas?: number;          // T-0031: las que pedía el +35 %, si se han recortado por falta de granel
   consumo: string;
   contador: string;
   objetivo: number;          // redondeado hacia arriba, solo para la frase
@@ -28,6 +29,8 @@ export interface ResultadoR3 {
   lista: ElementoStock[];
   /** «Sin granel no se produce»: X de la tarea «Avisa a Administración: falta X». */
   faltas: string[];
+  /** T-0031: hay granel, pero no para todas las cajas: lo que falta de cada producto o categoría. */
+  granelCorto: { producto: string; gramos: number; texto: string }[];
   /** Datos que no se han podido calcular (nunca se inventan). */
   avisos: string[];
   excluidos: { producto: string; formato: string; motivo: string }[];
@@ -39,6 +42,38 @@ const FIFO = "Usa primero el granel más antiguo (FIFO). Mínimo 2 variedades de
 export function cajasR3(consumo100: number, contador100: number, porcentaje = 35): number {
   const numerador = porcentaje * consumo100 - 100 * contador100; // en diezmilésimas de caja
   return numerador > 0 ? divisionArriba(numerador, 10000) : 0;
+}
+
+/** Los gramos de un formato («4 gr», «10g», «2,5 gr»), en centésimas; null si no tiene (como motor.gramos_texto). */
+export function gramosFormato(formato: string): number | null {
+  const n = /\d+(?:[.,]\d+)?/.exec(formato)?.[0];
+  return n === undefined ? null : centesimas(n);
+}
+
+/**
+ * T-0031 (P-R3a, propietario, 29/12/2026) · Las cajas de cada formato de un producto que salen con el granel disponible.
+ * Si llega, las que se piden. Si no, en proporción: cajas × (disponible ÷ pedido), hacia abajo; con lo que sobra, una
+ * caja más cada vez al formato con mayor parte decimal que todavía quepa, hasta que no quepa ninguna. Con empate, el
+ * primero de la lista. Todo en enteros (gramos en centésimas).
+ */
+export function repartirGranel(formatos: { cajas: number; gramos: number }[], disponible: number): number[] {
+  const pedido = formatos.reduce((s, f) => s + f.cajas * f.gramos, 0);
+  if (pedido <= disponible) return formatos.map((f) => f.cajas);
+  if (disponible <= 0) return formatos.map(() => 0);
+  const dadas = formatos.map((f) => Math.floor(f.cajas * disponible / pedido));
+  let sobra = disponible - formatos.reduce((s, f, i) => s + dadas[i] * f.gramos, 0);
+  for (;;) {
+    let mejor = -1;
+    let parte = 0;
+    formatos.forEach((f, i) => {
+      if (dadas[i] >= f.cajas || f.gramos > sobra) return;
+      const p = f.cajas * disponible - dadas[i] * pedido;   // lo que le falta para su parte exacta (× pedido)
+      if (mejor < 0 || p > parte) { mejor = i; parte = p; }
+    });
+    if (mejor < 0) return dadas;
+    dadas[mejor]++;
+    sobra -= formatos[mejor].gramos;
+  }
 }
 
 /**
@@ -118,8 +153,10 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
   const porConteo = ajustesPorConteo(d, ajustes);
   // T-0024 · parte B: con los datos de la app, los avisos hablan de la app, no de las pestañas.
   const app = d.origen === "app";
-  const resultado: ResultadoR3 = { lista: [], faltas: [], avisos: [], excluidos: [] };
-  const candidatos: (ElementoStock & { consumo100: number; orden: number })[] = [];
+  const resultado: ResultadoR3 = { lista: [], faltas: [], granelCorto: [], avisos: [], excluidos: [] };
+  // disponible: el granel del producto o de la categoría, en centésimas, sin el que necesita la producción del reparto.
+  const candidatos: (ElementoStock & { consumo100: number; orden: number; disponible: number })[] = [];
+  const reparto = (nombre: string) => Math.round((d.granelReparto?.[norm(nombre)] ?? 0) * 100);
 
   for (const c of d.conteo) {
     const nombre = c.producto.trim();
@@ -159,6 +196,7 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
     let producto = nombre;
     let categoria: string | null = d.categorias[n] ?? null;
     let variedades: { nombre: string; granel: string }[] | undefined;
+    let disponible: number;
 
     if (rota || deApp) {
       producto = deApp ? nombre : rota === "INVERNADERO" ? "Invernadero" : "Indoor";
@@ -170,6 +208,7 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
         if (!resultado.faltas.includes(producto)) resultado.faltas.push(producto);
         continue;
       }
+      disponible = todas.reduce((s, v) => s + Math.max((centesimas(v.granel) ?? 0) - reparto(v.nombre), 0), 0) - reparto(producto);
       motivo += ` Variedades con granel: ${variedades.map((v) => v.nombre).join(", ")}. ${FIFO}`;
     } else {
       const p = porNombre.get(n);
@@ -189,15 +228,42 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
         if (!resultado.faltas.includes(nombre)) resultado.faltas.push(nombre);
         continue;
       }
+      disponible = granel - reparto(nombre);
     }
 
     candidatos.push({
       producto, formato: c.formato, categoria, cajas, consumo: c.consumo, contador: c.contador,
-      objetivo, ...(enCaminoRef > 0 ? { en_camino: enCaminoRef } : {}), motivo, variedades, consumo100, orden: c.orden,
+      objetivo, ...(enCaminoRef > 0 ? { en_camino: enCaminoRef } : {}), motivo, variedades, consumo100, orden: c.orden, disponible,
     });
   }
 
   candidatos.sort((a, b) => b.consumo100 - a.consumo100 || a.orden - b.orden);
-  resultado.lista = candidatos.map(({ consumo100: _c, orden: _o, ...e }) => e);
+  // T-0031: con el stock de la app, solo las cajas que salen con el granel que hay. Con la hoja, como siempre.
+  if (app) limitarPorGranel(candidatos, resultado);
+  resultado.lista = candidatos.filter((e) => e.cajas > 0).map(({ consumo100: _c, orden: _o, disponible: _d, ...e }) => e);
   return resultado;
 }
+
+/** Recorta las cajas de cada producto (o categoría) que pide más granel del disponible, y apunta lo que falta. */
+function limitarPorGranel(candidatos: (ElementoStock & { disponible: number })[], resultado: ResultadoR3): void {
+  for (const producto of new Set(candidatos.map((e) => e.producto))) {
+    const suyos = candidatos.filter((e) => e.producto === producto && gramosFormato(e.formato) !== null);
+    if (suyos.length === 0) continue;
+    const formatos = suyos.map((e) => ({ cajas: e.cajas, gramos: gramosFormato(e.formato)! }));
+    const disponible = Math.max(suyos[0].disponible, 0);
+    const pedido = formatos.reduce((s, f) => s + f.cajas * f.gramos, 0);
+    if (pedido <= disponible) continue;
+    repartirGranel(formatos, disponible).forEach((cajas, i) => {
+      const e = suyos[i];
+      if (cajas === e.cajas) return;
+      e.motivo = e.motivo.replace(`Haz ${e.cajas}.`, `Haz ${cajas} (pedía ${e.cajas}, no hay granel para más).`);
+      e.pedidas = e.cajas;
+      e.cajas = cajas;
+    });
+    const gramos = divisionArriba(pedido - disponible, 100);
+    resultado.granelCorto.push({ producto, gramos, texto: `granel de ${producto} (unos ${gramos} g)` });
+  }
+}
+
+/** Lo que falta, como sale en «Avisa a Administración: falta …»: lo que no tiene granel y lo que tiene poco. */
+export const textosFaltas = (r: ResultadoR3): string[] => [...r.faltas, ...r.granelCorto.map((g) => g.texto)];

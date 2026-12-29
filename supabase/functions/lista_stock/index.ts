@@ -5,7 +5,7 @@
 
 import { excluidosDe, leerStockAlmacen } from "../_compartido/app.ts";
 import { leerStock, type Pestanas } from "../_compartido/google.ts";
-import { ajustesStock, calcularStock, type ConfigR3 } from "../_compartido/r3.ts";
+import { ajustesStock, calcularStock, type ConfigR3, textosFaltas } from "../_compartido/r3.ts";
 import { guardarCobertura } from "../_compartido/r4.ts";
 import type { Cajas } from "../_compartido/pedidos.ts";
 import { CORS, error, quienLlama, responder, rpc } from "../_compartido/servidor.ts";
@@ -67,14 +67,16 @@ Deno.serve(async (req) => {
     const leidoEn = new Date().toISOString();
 
     if (ctx.rol !== "operario") {
-      return responder({ lista: r.lista, faltas: r.faltas, avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
+      return responder({ lista: r.lista, faltas: textosFaltas(r), avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
     }
     const guardado = await rpc<Record<string, unknown>>("servidor_guardar_stock", {
       p_persona: persona, p_jornada: ctx.jornada_id, p_lote: ctx.turno, p_lectura: lecturaId,
-      p_lista: r.lista, p_faltas: r.faltas,
+      p_lista: r.lista,
+      // T-0031: lo que tiene poco granel va con su producto, para que el aviso sea uno por producto y día.
+      p_faltas: [...r.faltas, ...r.granelCorto.map((g) => ({ producto: g.producto, texto: g.texto }))],
     });
     if (guardado.error) return responder(guardado);
-    return responder({ ...guardado, lote: ctx.turno, faltas: r.faltas, avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
+    return responder({ ...guardado, lote: ctx.turno, faltas: textosFaltas(r), avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
   } catch (e) {
     console.error(e);
     return responder(error("ERROR_INTERNO", "Algo ha fallado en el servidor. Vuelve a intentarlo; si sigue, avisa a Administración."), 500);

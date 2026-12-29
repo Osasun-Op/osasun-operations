@@ -208,7 +208,7 @@ Precios a confirmar en la web de Supabase al contratar. No contrato nada.
 | Bolsas a las 10:45 | Con «Retrasar 15/30 min» y aviso a quien sale |
 | Indicador del viernes | Solo «limpieza hecha» |
 | Encaje en bolsas · 30 min del problema | Al terminar la tienda · desde el WhatsApp |
-| P-R1a · P-R1b · P-R1c · P-R3a | Aprobada · aprobada · rechazada · más adelante |
+| P-R1a · P-R1b · P-R1c · P-R3a | Aprobada · aprobada · rechazada · hecha (T-0031, 29/12/2026) |
 
 ## 9. Riesgos
 
