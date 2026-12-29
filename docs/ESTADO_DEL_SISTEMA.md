@@ -208,7 +208,7 @@ El reparto **ya no se pega como texto: se prepara en la app**, eligiendo de una 
 - **Los minis quedan fuera de esta regla.** El único mini es **MINI 10g** (así se llama en toda la hoja; corregido el 29/10/2026, antes ponía «MINIBUDS MIX»). Se hacen el lunes por la tarde, unos 35 (R9).
 - **Categorías que rotan (Invernadero, Indoor):** se calcula por categoría. Dentro de cada una se aplica FIFO, con un mínimo de 2 variedades de invernadero y 2 de indoor. **El FIFO lo decide el operario:** la app indica las cajas de la categoría y las variedades con granel, y él usa primero el granel más antiguo, que reconoce en el almacén.
 - **Sin granel no se produce.** Al operario le aparece la tarea «Avisa a Administración: falta X».
-- **Con poco granel, solo las cajas que salen** (propietario, 29/12/2026; T-0031, con el stock de la app): en proporción entre los formatos, sin contar el granel que necesita el reparto de hoy. El aviso dice lo que falta: «falta granel de BZ1 (unos 75 g)». `REGLAS_CALCULO.md` §3.4.1.
+- **Con poco granel, solo las cajas que salen** (propietario, 29/12/2026; T-0031, con el stock de la app): en proporción entre los formatos. El aviso dice lo que falta: «falta granel de BZ1 (unos 75 g)». `REGLAS_CALCULO.md` §3.4.1.
 
 **R4. Aviso del jueves (cobertura a 2 semanas).** En cada producto se compara el total en gramos (almacén más tiendas, de PRINCIPAL) con 2 × la necesidad semanal. Invernadero e Indoor se valoran sumando toda la categoría, porque se compran 2 o 3 variedades a la vez. La app prepara la lista explicando cada aviso. El operario la revisa, comprueba el granel físicamente y la envía a Administración. **Qué cuenta** (decisión del propietario, 23/11/2026; T-0016 · Tarea 44, PR #51): todo bloque de la columna A de PRINCIPAL que tenga «LO QUE HAY EN TOTAL» y «1 SEMANA NECESIDADES»: los productos que se reparten, **la materia prima** (DISTILLATE, CBDX) y cualquier consumible que se añada en el futuro (cajas, etc.), con la misma cuenta (total frente a 2 × necesidad semanal). Antes la materia prima no contaba: el 23/11 el DISTILLATE tenía 0 en total y 581 de necesidad a la semana y no salía en el panel.
 - **En el panel de Administración, siempre a la vista** (decisión del propietario, 29/10/2026): la misma cuenta, con «LO QUE HAY EN TOTAL» de PRINCIPAL frente a 2 × «1 SEMANA NECESIDADES». **Solo salen los productos por debajo.** Se usa la hoja tal cual: producir o mandar a una tienda no cambia el total; solo lo cambian las ventas, que la hoja recoge con el FIN DE DÍA. Una sola cuenta para el panel y para el aviso del jueves.
@@ -259,7 +259,7 @@ Es **un ajuste de cada tarea, no algo programado**. Se puede cambiar tras las pr
 **Estados:** pendiente · en curso · hecha · bloqueada (con un problema abierto) · arrastrada · cancelada por Administración.
 
 **Lo no terminado:**
-- Stock: se recalcula, no se arrastra.
+- Stock: se recalcula cada vez que llega la tarea, no se arrastra.
 - Compras y recogidas: siguen abiertas hasta que él confirma que ya lo tiene.
 - Tareas de Administración: pasan al día siguiente como arrastradas.
 - **Tareas fijas obligatorias** (minis, resinas, control de materiales, limpieza de resinas…): pasan al día siguiente como arrastradas y constan en el cierre con su motivo. Las ligadas a una hora o un turno (recuento, Nacex, salida del reparto, efectivo) no se arrastran: constan en el cierre como no hechas (decisión del propietario, 26/10/2026).
@@ -526,8 +526,9 @@ Con `stock_almacen_activo` en true, todo lo que lee el stock del almacén de la 
 
 ### Producción para el stock: solo las cajas que salen con el granel que hay (T-0031, PR #70; propietario, 29/12/2026)
 - **Antes:** con algo de granel, la lista pedía todas las cajas aunque no llegara. El 29/12, BZ1 pedía 208 g con 133 g de granel.
-- **Ahora** suma lo que piden todos los formatos del producto; si no llega, reparte en proporción (BZ1: 10 de 4 gr y 9 de 10 gr, 130 g). Antes quita el granel de la producción del reparto de hoy que aún no está hecha. Invernadero y Flores Indoor, igual, con el granel de sus variedades junto.
+- **Ahora** suma lo que piden todos los formatos del producto; si no llega, reparte en proporción (BZ1: 10 de 4 gr y 9 de 10 gr, 130 g). No aparta granel para el reparto, los envíos ni Nacex: van siempre antes. Invernadero y Flores Indoor, igual, con el granel de sus variedades junto.
 - **Lo dice** el motivo de la línea y el aviso a Administración, con los gramos que faltan. El 35 % y el reparto no cambian. Con el stock de la hoja, todo como antes.
+- **Se calcula sola cada vez que llega la tarea** (propietario, 29/12/2026), con las cajas y el granel de ese momento. Antes hacía falta «Preparar la lista» y, si quedaban cajas de la mañana, por la tarde seguían las mismas. Lo hecho se queda y ya cuenta. `REGLAS_CALCULO.md` §3.7.
 
 ### Nombres reales verificados (agente de base de datos, Tarea 1)
 - El título real del documento es **«STOCK OSASUN-CLAUDE»**, con guion.
@@ -755,4 +756,4 @@ Todo entra por PR, también este documento (constitución, regla 7). Las instruc
 | 1.94 | 24/12/2026 | §9 (T-0028, PR #67): correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden de inicio, y el apartado «Empezado sin terminar» con lo hecho referencia por referencia y lo que queda. Cabecera al día (92 migraciones). |
 | 1.95 | 29/12/2026 | §9 (urgencia, PR #68): lo que va de camino a las tiendas, rápido (mismas reglas y cifras), y los avisos en directo, juntos (pendiente en las pantallas). Cabecera al día (93 migraciones). |
 | 1.96 | 29/12/2026 | §9 (T-0029, PR #69): los refrescos de las pantallas (`tarea_activa`, `marcar_cajas`, `tienda_hoy`), rápidos, con las mismas reglas y respuestas. Cabecera al día (94 migraciones). |
-| 1.97 | 29/12/2026 | §5 y §9 (T-0031, PR #70): la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a, hecha). Cabecera al día (95 migraciones). |
+| 1.97 | 29/12/2026 | §5 y §9 (T-0031, PR #70): la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a, hecha) y se calcula sola cada vez que llega la tarea. Cabecera al día (95 migraciones). |

@@ -2,7 +2,7 @@
 
 **Versión:** 1.48 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
 
-> **Cambios en 1.48 (T-0031) — para Lovable: nada.** 🧪 = solo en pruebas. `lista_stock` (§3.9) pide solo las cajas que salen con el granel que hay. La forma de la respuesta no cambia: `faltas` puede traer también «granel de BZ1 (unos 75 g)», y un elemento recortado lleva `pedidas` (las que pedía) y lo explica en `motivo`.
+> **Cambios en 1.48 (T-0031) — para Lovable: nada.** 🧪 = solo en pruebas. `lista_stock` (§3.9) pide solo las cajas que salen con el granel que hay. La forma de la respuesta no cambia: `faltas` puede traer también «granel de BZ1 (unos 75 g)», y un elemento recortado lleva `pedidas` (las que pedía) y lo explica en `motivo`. Y la lista se calcula sola cada vez que llega la tarea: aparece unos segundos después, sin tocar «Preparar la lista».
 
 > **Cambios en 1.47 (urgencia del 29/12/2026) — para Lovable (pantallas del almacén, de la tienda y del panel): juntar los avisos en directo.** Ninguna función cambia.
 > 1. **§7.4: no llamar a la función por cada aviso.** Guardar un reparto crea más de 70 filas de golpe. El 29/12, la pantalla del operario pidió `tarea_activa` 56 veces en un segundo al guardarlo y otras 106 en un minuto al modificarlo; la base de datos se saturó y salió «canceling statement due to statement timeout». Ahora §7.4 dice cómo hacerlo: esperar 1 s sin avisos, una petición, y nunca dos a la vez.
@@ -575,7 +575,8 @@ Botones «Retrasar 15 min» y «Retrasar 30 min» de la tarea de bolsas (bolsas 
 | `ERROR_INTERNO` | Fallo inesperado del servidor (HTTP 500). |
 
 ### 3.9 `lista_stock` (función del servidor) ✅
-Lista de producción para el stock del almacén (R3, cola A). Se calcula una vez por turno.
+Lista de producción para el stock del almacén (R3, cola A).
+- **Se calcula sola cada vez que llega la tarea** (T-0031, `REGLAS_CALCULO.md` §3.7), con el stock de la app: `tarea_activa` la pide al servidor con una solicitud interna y la lista llega unos segundos después por el aviso en directo de `tarea_elementos`. Mientras, la tarea puede venir sin `elementos` (o solo con los hechos). «Preparar la lista» sigue valiendo: si ya está calculada, responde `ya_calculado: true`. Con la hoja, una vez por turno, con el botón.
 - **T-0024 · parte B:** con `stock_almacen_activo` en `true`, con el stock de la app (`REGLAS_CALCULO.md` §7.6) y no con la hoja. La respuesta tiene la misma forma, con los nombres del catálogo.
 - **Salida (operario):** `{ tarea, ya_calculado, lote, faltas, avisos, excluidos, datos_leidos_en }`. `faltas` = productos sin granel («X») y, con el stock de la app, los que tienen poco («granel de X (unos 75 g)», T-0031); con cada uno se crea la tarea «Avisa a Administración: falta …»; `avisos` = datos que no se han podido calcular; `excluidos` = minis (MINI 10g) y vapers.
 - **Solo lo que sale con el granel que hay** (T-0031, `REGLAS_CALCULO.md` §3.4.1): con el stock de la app, un elemento recortado trae `pedidas` (las cajas que pedía el +35 %) y su `motivo` acaba en «Haz 10 (pedía 17, no hay granel para más).».

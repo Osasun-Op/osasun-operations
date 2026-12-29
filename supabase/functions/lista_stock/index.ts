@@ -1,7 +1,8 @@
 // lista_stock (CONTRATOS.md §3.9): lista de producción para el stock del almacén
-// (R3, cola de tiempo libre A). Se calcula una vez por turno y se guarda en la
+// (R3, cola de tiempo libre A). Se guarda en la
 // tarea «Producción para el stock del almacén». Administración puede consultarla
-// sin guardar nada.
+// sin guardar nada. Con el stock de la app, la base de datos la pide cada vez que
+// llega la tarea (T-0031, motor.pedir_lista_stock); con la hoja, una vez por turno.
 
 import { excluidosDe, leerStockAlmacen } from "../_compartido/app.ts";
 import { leerStock, type Pestanas } from "../_compartido/google.ts";

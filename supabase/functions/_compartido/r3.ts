@@ -154,9 +154,8 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
   // T-0024 · parte B: con los datos de la app, los avisos hablan de la app, no de las pestañas.
   const app = d.origen === "app";
   const resultado: ResultadoR3 = { lista: [], faltas: [], granelCorto: [], avisos: [], excluidos: [] };
-  // disponible: el granel del producto o de la categoría, en centésimas, sin el que necesita la producción del reparto.
+  // disponible: el granel del producto o de la categoría, en centésimas.
   const candidatos: (ElementoStock & { consumo100: number; orden: number; disponible: number })[] = [];
-  const reparto = (nombre: string) => Math.round((d.granelReparto?.[norm(nombre)] ?? 0) * 100);
 
   for (const c of d.conteo) {
     const nombre = c.producto.trim();
@@ -208,7 +207,7 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
         if (!resultado.faltas.includes(producto)) resultado.faltas.push(producto);
         continue;
       }
-      disponible = todas.reduce((s, v) => s + Math.max((centesimas(v.granel) ?? 0) - reparto(v.nombre), 0), 0) - reparto(producto);
+      disponible = total;
       motivo += ` Variedades con granel: ${variedades.map((v) => v.nombre).join(", ")}. ${FIFO}`;
     } else {
       const p = porNombre.get(n);
@@ -228,7 +227,7 @@ export function calcularStock(d: DatosHoja, cfg: ConfigR3, ajustes: AjusteStock[
         if (!resultado.faltas.includes(nombre)) resultado.faltas.push(nombre);
         continue;
       }
-      disponible = granel - reparto(nombre);
+      disponible = granel;
     }
 
     candidatos.push({

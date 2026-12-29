@@ -58,11 +58,6 @@ export interface DatosHoja {
   origen?: "app";
   rotan?: Record<string, string[]>;
   excluidos?: { producto: string; formato: string; motivo: string }[];
-  /**
-   * T-0031: norm(producto o categoría) → gramos de granel que necesitan las cajas de la producción del reparto de hoy
-   * que aún no están hechas. No están disponibles para el +35 %.
-   */
-  granelReparto?: Record<string, number>;
 }
 
 const vacia = (fila: unknown[] | undefined, desde: number, hasta: number) => {

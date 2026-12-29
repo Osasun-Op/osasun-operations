@@ -145,7 +145,7 @@ La tarea de bolsas (a las 10:45 en la mesa de salida) tiene los botones «Retras
 `PRINCIPAL` (catálogo, cajas y granel en la columna R), `CONTEO DE CAJAS TOTAL` (contador y consumo; «INVERNADERO TOTAL» e «INDOOR TOTAL»), `ALMACEN` (categorías; grupo «INDOOR POPS») y `GIPUZKOA` (envío). `STOCK ALMACEN DIARIO` (sin tilde, sin fecha) no se lee en la V1. Los nombres se guardan en `configuracion`.
 
 ### 3.3 Cuándo se lee
-Al pedir el catálogo, al guardar el reparto o el envío (R1; antes, al pegarlo) o un pedido de cliente (R1b) y al pedir la lista de stock, una vez por turno (R3). Nada más.
+Al pedir el catálogo, al guardar el reparto o el envío (R1; antes, al pegarlo) o un pedido de cliente (R1b) y al pedir la lista de stock, una vez por turno (R3; con el stock de la app, cada vez que llega la tarea, T-0031). Nada más.
 
 ### 3.4 Si falla
 Máximo 10 s y un reintento. Si sigue fallando, el cálculo **no se hace** y la pantalla dice por qué; el resto de la app sigue funcionando (principio 8). Si la hoja cambió de forma: `ESTRUCTURA_SHEETS_CAMBIADA`. La lectura busca encabezados y nombres, no celdas fijas. Cada lectura queda en `lecturas_sheets`.
