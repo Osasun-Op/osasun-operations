@@ -144,6 +144,8 @@ begin
   perform motor.guardar_materia_prima_de(pg_temp.adm(), null, 'Prueba MP Dos', null, null);
   -- Las marcas de categoría (sin pantalla en el panel por ahora).
   update public.catalogo_categorias set se_fabrica_con_materias_primas = true where nombre = 'Prueba Hash';
+  -- T-0032: lo dice cada producto (la categoría, solo para los nuevos).
+  update public.catalogo_productos set se_fabrica_con_materias_primas = true where categoria_id = pg_temp.cat('Prueba Hash');
   update public.catalogo_categorias set se_produce_por_categoria = true where nombre = 'Prueba Flor';
   perform pg_temp.comprobar('Preparación: el catálogo de la prueba y la jornada del 22/12 con sus dos recuentos',
     pg_temp.prod('Prueba Hash Uno') is not null and pg_temp.prod('Prueba Crema') is not null and pg_temp.mp('Prueba MP Dos') is not null

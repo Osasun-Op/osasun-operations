@@ -103,6 +103,8 @@ begin
     jsonb_build_array(jsonb_build_object('formato_id', pg_temp.fmt('Prueba58 Unidad', 'unidad'))), null, false);
   perform motor.guardar_materia_prima_de(pg_temp.adm(), null, 'Prueba58 MP', null, null);
   update public.catalogo_categorias set se_fabrica_con_materias_primas = true where nombre = 'Prueba58 Hash';
+  -- T-0032: lo dice cada producto (la categoría, solo para los nuevos).
+  update public.catalogo_productos set se_fabrica_con_materias_primas = true where categoria_id = pg_temp.cat('Prueba58 Hash');
   update public.catalogo_categorias set se_produce_por_categoria = true where nombre = 'Prueba58 Flor';
   -- Las exclusiones del +35 %, con nombres de la hoja: uno que va a un producto (por nombres_hoja) y una categoría.
   update public.configuracion set valor = '[{"producto": "PRUEBA58 EXCL", "formato": "4g", "motivo": "Excluido"},

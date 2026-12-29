@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.48 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.49 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.49 (T-0032) — para Lovable (agente del panel): «Se fabrica con materias primas» en cada producto.** 🧪 = solo en pruebas. Antes iba por categoría; ahora lo dice cada producto.
+> 1. **Panel, «Catálogo» (§4.6):** en cada producto, la casilla **«Se fabrica con materias primas»**, junto a «Se pesa a granel». `catalogo_productos()` trae **`se_fabrica_con_materias_primas`** (`true`/`false`) en cada producto y `guardar_producto` recibe **`se_fabrica_con_materias_primas`**. Sin mandarlo (o `null`): el producto que ya existe se queda como estaba; el nuevo toma el de su categoría. **Al crear, no mandarlo si no se ha elegido:** mandar `false` lo deja en No aunque sea de CBDX.
+> 2. **«Añadir entrada» (§3.24): nada.** `con_materias_primas` llega igual; ahora sale del producto.
+> 3. **`stock_almacen` (§4.8): una entrada cuenta al momento**, también en un producto sin recuento: `esperado` y `movimientos` traen cifra aunque `contado` y `contado_en` sean `null`.
 
 > **Cambios en 1.48 (T-0031) — para Lovable: nada.** 🧪 = solo en pruebas. `lista_stock` (§3.9) pide solo las cajas que salen con el granel que hay. La forma de la respuesta no cambia: `faltas` puede traer también «granel de BZ1 (unos 75 g)», y un elemento recortado lleva `pedidas` (las que pedía) y lo explica en `motivo`. Y la lista se calcula sola cada vez que llega la tarea: aparece unos segundos después, sin tocar «Preparar la lista».
 
@@ -402,7 +407,7 @@
 | `crear_tarea_admin` · `cancelar_tarea` · `estado_actual` | BD | — | ✔ | ✅ Tarea 4 (🧪 Tarea 29: conflictos, §4.1) |
 | `historico_dia` · `historico_dias` | BD | — | ✔ | ✅ Tarea 13 |
 | `cierre` · `cierres_recientes` | BD | — | ✔ | ✅ Tarea 4 |
-| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51; «Se pesa a granel», T-0023 · parte A |
+| `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51; «Se pesa a granel», T-0023 · parte A; «Se fabrica con materias primas», T-0032 |
 | `recuento_almacen` · `guardar_recuento_almacen` | BD | ✔ (con `stock_almacen_activo`) | — | 🧪 T-0023 · parte A (§3.23) |
 | `materias_primas` · `guardar_materia_prima` · `ultimo_recuento_almacen` | BD | — | ✔ | 🧪 T-0023 · parte A (§4.7) |
 | `generar_jornada` · `generar_cierre` · `enviar_correo` | Internas | — | — | ✅ |
@@ -877,7 +882,7 @@ Decisiones del propietario del 22/12/2026. **Solo con `stock_almacen_activo` en 
   materias_primas: [ { materia_prima_id, texto } ],
   produccion: [ { producto_id, formato_id, texto, categoria, gramos } ] }
 ```
-  - `granel`: los productos con «Se pesa a granel». `con_materias_primas: true` (Hash CBD y CBDX, «se fabrica con materias primas»): **hay que pedir lo usado de cada materia prima**.
+  - `granel`: los productos con «Se pesa a granel». `con_materias_primas: true` (los productos con «Se fabrica con materias primas», §4.6; T-0032 🧪): **hay que pedir lo usado de cada materia prima**.
   - `unidades`: lo que se vende por unidad (cremas, aceites, vapers…).
   - `materias_primas`: las activas.
   - `produccion` (T-0024 · parte B): cada producto y formato con gramos (lo que se produce), para la producción a mano.
@@ -998,7 +1003,7 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 ```
 { categorias: [ { id, nombre, orden, activa,
     formatos: [ { id, nombre, precio, precio_complemento, orden, activo } ],
-    productos: [ { id, nombre, estado, orden, se_pesa_granel,
+    productos: [ { id, nombre, estado, orden, se_pesa_granel, se_fabrica_con_materias_primas,
       formatos: [ { formato_id, nombre, precio_propio, precio_complemento_propio, precio, precio_complemento, activo } ] } ] } ],
   packs: [ { id, nombre, precio, orden, activo,
     cajas: [ { formato_id, categoria, formato, cantidad, producto_id, producto } ] } ] }
@@ -1007,6 +1012,7 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 - En los formatos de un producto, **`precio` y `precio_complemento` son los que valen**: el propio si lo tiene (`precio_propio`, `precio_complemento_propio`) y, si no, el del formato de la categoría. Cada uno por separado: un producto puede tener precio propio y el complemento de la categoría. `activo: false` = el formato se quitó del producto (sigue ahí con sus precios propios, por si vuelve).
 - `estado` del producto: `"venta"` (a la venta), `"regalo"` (solo regalo) o `"desactivado"`.
 - **`se_pesa_granel`** (T-0023 · parte A 🧪): la casilla **«Se pesa a granel»**. Si es `true`, en el recuento del almacén su granel se cuenta en gramos, además de sus cajas (§3.23).
+- **`se_fabrica_con_materias_primas`** (T-0032 🧪): la casilla **«Se fabrica con materias primas»**. Si es `true`, su entrada de granel pide lo usado de cada materia prima (§3.24).
 - Las cajas de un pack llevan la categoría y el formato. **`producto_id` y `producto` (el nombre)** (T-0022 · Tarea 51 🧪): si la caja es de **producto fijo**, ese producto; si es **«cualquiera de la categoría»**, `null` y la variedad la elige la tienda al vender.
 
 **`guardar_categoria(id?, nombre, orden?, activa?)`**
@@ -1019,8 +1025,9 @@ Pantalla **«Catálogo»** del panel de Administración (la hará el agente del 
 - **No se desactiva** si lo usa un producto a la venta o un pack activo (mismo error que arriba: «… el formato «4g»: lo usa el pack «Pack invernadero» y 2 más.»).
 - **No se le quita el precio** si un producto a la venta lo toma de aquí (sin precio propio): «No se puede quitar el precio: «X» está a la venta y no tiene precio propio en 10g. Pon precio a «X» o márcalo como Solo regalo.»
 
-**`guardar_producto(id?, categoria_id, nombre, estado, formatos, orden?, se_pesa_granel?)`**
+**`guardar_producto(id?, categoria_id, nombre, estado, formatos, orden?, se_pesa_granel?, se_fabrica_con_materias_primas?)`**
 - **`se_pesa_granel`** (T-0023 · parte A 🧪): `true`/`false`. Sin mandarlo (o `null`), se queda como estaba; al crear, `false`. El registro guarda el de antes y el nuevo.
+- **`se_fabrica_con_materias_primas`** (T-0032 🧪): `true`/`false`. Sin mandarlo (o `null`), se queda como estaba, también si cambia de categoría; al crear, el de su categoría. El registro guarda el de antes y el nuevo.
 - `formatos`: `[{ formato_id, precio?, precio_complemento? }]`; `precio` o `precio_complemento` sin dar o `null` = el de la categoría. **La lista sustituye a la anterior**: el formato que no viene se desactiva (no se borra) y, si vuelve, se reactiva. Sin lista = lista vacía.
 - Solo formatos **de su categoría**: «El formato «4g» no es de Prueba: un producto solo lleva formatos de su categoría.» El mismo formato dos veces, error.
 - **A la venta** necesita al menos un formato, precio en todos (propio o de la categoría), formatos activos y la categoría activa: «Pon precio a «X» en 10g o márcalo como Solo regalo.» / «Elige al menos un formato con precio para «X» o márcalo como Solo regalo.» **Solo regalo** y **desactivado** pueden ir sin precio.
@@ -1068,7 +1075,7 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
   cajas: [ { categoria, lineas: [ { tipo: "cajas", producto_id, formato_id, materia_prima_id, texto, esperado, contado, contado_en, movimientos } ] } ],
   gramos: [ { categoria, lineas: [ { tipo: "granel" | "materia_prima", … lo mismo } ] } ] }
 ```
-- `esperado` = `contado` (el último recuento de esa línea, a las `contado_en`) + `movimientos` (entradas, producción y salidas desde entonces). Sin recuento todavía: los tres `null`. `sin_recuento`: cuántas líneas están así.
+- `esperado` = `contado` (el último recuento de esa línea, a las `contado_en`) + `movimientos` (entradas, producción y salidas desde entonces). Sin recuento todavía (T-0032 🧪): `contado` y `contado_en`, `null`; con alguna entrada o producción, `esperado` = `movimientos`, desde 0; sin ninguna, los tres `null`. `sin_recuento`: cuántas líneas no se han contado nunca.
 - Lo que se vende por unidad va en `cajas` (unidades). El último grupo de `gramos` es «Materias primas».
 
 **`merma_almacen(desde, hasta)`** → las diferencias de los recuentos entre esas fechas (las dos, obligatorias; un año como mucho):
