@@ -1,6 +1,6 @@
 # OSASUN OPERATIONS — Reglas de cálculo R1, R3 y R4 (especificación V1)
 
-**Versión:** 1.11 · **Fecha:** 23/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60).
+**Versión:** 1.12 · **Fecha:** 29/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60). T-0031: la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a; §3.4.1, R3-28 a R3-33) y se calcula sola cada vez que llega la tarea (§3.7; prueba SQL 64).
 
 > Especificación exacta de las reglas que la V1 calcula con datos de Google Sheets: **R1** (texto del reparto), **R3** (stock del almacén +35 %) y **R4** (cobertura a 2 semanas).
 > Lo aprobado en `ESTADO_DEL_SISTEMA.md` §5 se aplica **sin cambios**; donde hacía falta precisar, se indica la decisión y su fecha.
@@ -323,7 +323,21 @@ Con enteros (o decimal exacto si el consumo trae decimales).
 ### 3.4 Sin granel no se produce (§5 R3)
 - Producto normal: si `cajas > 0` y el granel es 0 o menos → no entra en la lista y aparece la tarea **«Avisa a Administración: falta X»**.
 - Categoría que rota: granel = suma de sus variedades. Si es 0 → «Avisa a Administración: falta Invernadero».
-- Si hay granel pero no da para todas las cajas: **se lista igual** (decidido; P-R3a queda para más adelante).
+- Si hay granel pero no da para todas las cajas: con el stock de la app, **solo las cajas que salen** (§3.4.1; propietario, 29/12/2026). Con la hoja (`stock_almacen_activo` en `false`), se listan todas, como siempre.
+
+#### 3.4.1 Solo las cajas que salen con el granel que hay (P-R3a; T-0031, propietario, 29/12/2026)
+```
+pedido      = Σ cajas × gramos del formato        → todos los formatos del producto que pide el +35 %
+disponible  = granel en la app en ese momento
+si pedido ≤ disponible → todo igual
+si no → cada formato: ⌊ cajas × disponible / pedido ⌋
+        y con lo que sobra, una caja más cada vez al formato con mayor parte decimal que todavía quepa,
+        hasta que no quepa ninguna (nunca más de las que pedía)
+```
+- **No se aparta granel** para el reparto, los envíos ni Nacex (propietario, 29/12/2026): por prioridad, van siempre antes que esta tarea.
+- **Por categoría** (Invernadero, Flores Indoor): la misma cuenta con el granel de todas sus variedades en venta juntas, el que ya se usaba. Una variedad con el granel en negativo cuenta como 0. Como el granel va sumado, puede salir una caja que haya que hacer con restos de dos variedades.
+- **Motivo:** «… Haz 10 (pedía 17, no hay granel para más).». El elemento lleva en `pedidas` las que pedía. Un formato que se queda en 0 no sale.
+- **Aviso:** «Avisa a Administración: falta granel de BZ1 (unos 75 g)», con lo que falta para esta lista (pedido − disponible, hacia arriba). Uno por producto y día, como con 0 de granel; si por la tarde falta otra cantidad y el aviso sigue sin empezar, se pone al día.
 
 ### 3.5 Orden y motivo
 - **Consumo semanal de mayor a menor**; empate: orden en la hoja (columnas de izquierda a derecha, filas de arriba abajo).
@@ -335,7 +349,13 @@ Con enteros (o decimal exacto si el consumo trae decimales).
 - Pestaña o columnas no encontradas → `ESTRUCTURA_SHEETS_CAMBIADA`: no hay lista.
 
 ### 3.7 Cuándo se calcula
-Una vez por turno (al pedirse la lista por primera vez en el turno), y se guarda con la lectura usada. Sheets solo cambia con el recuento de final de turno. Lo no hecho no se arrastra: se recalcula (§6.5).
+**Con el stock de la app, sola, cada vez que llega la tarea** (propietario, 29/12/2026; T-0031), con las cajas que hay en ese momento en el almacén, en las tiendas y de camino, y con el granel que hay. Nada más.
+- **«Llega»** cuando le toca hacerla y, desde el último cálculo, ha hecho otra tarea o ha empezado turno. Mientras la tiene delante o está con ella, la lista no se mueve.
+- **Lo hecho se queda** y ya cuenta en el stock: 20 cajas de V2 hechas por la mañana son 20 más por la tarde. Lo que quedaba sin empezar se quita y se calcula de nuevo. La referencia que tenga a medias sigue como está y no se repite (su granel se resta al terminarla).
+- Si el cálculo no llega en medio minuto, se vuelve a pedir solo.
+- Si termina toda la lista, la tarea queda hecha y ese día no vuelve a salir.
+
+**Con la hoja** (`stock_almacen_activo` en `false`), como antes: una vez por turno, al pedirse la lista por primera vez. Sheets solo cambia con el recuento de final de turno. Lo no hecho no se arrastra: se recalcula (§6.5).
 
 ### 3.8 Casos de prueba de R3
 
@@ -360,7 +380,7 @@ Una vez por turno (al pedirse la lista por primera vez en el turno), y se guarda
 | R3-17 | Pedir la lista dos veces en el mismo turno | Misma lista, sin duplicar |
 | R3-18 | consumo 10, contador 3,2 | 0,3 → **1** (hacia arriba) |
 | R3-19 | VAPER: consumo 9, contador −5 | **Excluido** (R7) |
-| R3-20 | Producto Y 4g: consumo 40, contador 0, granel 8 g (da para 2 cajas) | **14 cajas** (se lista igual) |
+| R3-20 | Con la hoja, producto Y 4g: consumo 40, contador 0, granel 8 g (da para 2 cajas) | **14 cajas** (se lista igual) |
 | R3-21 | V2 4g: consumo 74, contador de la hoja +20, 5 cajas en camino (R1c) | Contador +25: **1 caja** («Tienes +25 (con 5 en camino a las tiendas)…»). |
 | R3-22 | 10 INDOOR PR RELAX 4g en camino; INDOOR TOTAL 4g: consumo 51, contador −27 | Suman al total de la categoría y formato: −17 → **35 cajas** (10g, sin cambios). |
 | R3-23 | Sin cajas en camino | La lista de siempre. |
@@ -368,6 +388,12 @@ Una vez por turno (al pedirse la lista por primera vez en el turno), y se guarda
 | R3-25 | 17:55: consumo 60; hoja 12 (almacén 8 y Gipuzkoa 4); 4 en la caja de Nacex | Contador +16 → **5 cajas**. |
 | R3-26 | Antes del recuento: hoja 11 (aún cuenta las 3 que salieron); 3 salidas y 3 en camino | Contador +11 (no 14) → **3 cajas**, sin explicación (se compensan). |
 | R3-27 | Hoja 8; 6 hechas desde el recuento; 2 salidas en un pedido de Nacex | Contador +12 → **2 cajas** («(con 6 hechas desde el recuento y sin 2 que ya han salido)»). |
+| R3-28 | App, BZ1 del 29/12: 17 de 4 gr y 14 de 10 gr (208 g), granel 133 | **10 y 9** (130 g); «Haz 10 (pedía 17, no hay granel para más).»; «falta granel de BZ1 (unos 75 g)» |
+| R3-29 | Lo mismo con 208 g o 730 g | **17 y 14**, como antes, sin aviso |
+| R3-30 | Lo mismo con 0 g (o menos) | No aparece; «falta BZ1», como antes |
+| R3-31 | X: 2 de 4 gr y 1 de 20 gr, granel 9 g; y 2 de 4 gr con 3,5 g | **2 de 4 gr** (el de 20 no sale); no aparece y «falta granel de X (unos 5 g)» |
+| R3-32 | Flores Indoor: 10 de 4 gr y 4 de 10 gr (80 g); Garlic 60 y OG 40; y con Garlic 10 y OG 40 | Todo; con 50 g, **7 y 2**, «falta granel de Flores Indoor (unos 30 g)» |
+| R3-33 | BZ1 corto y V2 con granel | V2, como siempre |
 
 ### 3.9 Cajas de todas partes (R1c, rehecha en la Tarea 14)
 El contador de CONTEO DE CAJAS TOTAL se corrige con los movimientos desde el último recuento: **+ lo hecho − lo salido + lo que va en camino** a las tiendas (el reparto hasta las 23:30; el envío hasta las 11:59 del día siguiente). Un pedido de Nacex sale y no va a ninguna tienda: resta. Las variedades de Invernadero e Indoor suman al total de su categoría del mismo formato. Así la lista del +35 % no pide cajas que ya existen. El motivo lo explica: «(con 6 hechas desde el recuento y 5 en camino a las tiendas)»; antes del recuento, lo salido y lo que va en camino se compensan y no se nombran. Regla completa en §2.10.
@@ -411,7 +437,7 @@ Cada vez que el servidor lee la hoja para el reparto, el envío o la lista de st
 
 | # | Propuesta | Estado |
 | --- | --- | --- |
-| P-R3a | Limitar la lista a lo que permite el granel (`granel ÷ gramos del formato`) y avisar a Administración por la diferencia. | Para más adelante (coordinador, 26/10/2026). |
+| P-R3a | Limitar la lista a lo que permite el granel (`granel ÷ gramos del formato`) y avisar a Administración por la diferencia. | **Hecha** en la T-0031 (propietario, 29/12/2026): §3.4.1. |
 
 ## 6. Dudas
 

@@ -1,11 +1,12 @@
 // lista_stock (CONTRATOS.md §3.9): lista de producción para el stock del almacén
-// (R3, cola de tiempo libre A). Se calcula una vez por turno y se guarda en la
+// (R3, cola de tiempo libre A). Se guarda en la
 // tarea «Producción para el stock del almacén». Administración puede consultarla
-// sin guardar nada.
+// sin guardar nada. Con el stock de la app, la base de datos la pide cada vez que
+// llega la tarea (T-0031, motor.pedir_lista_stock); con la hoja, una vez por turno.
 
 import { excluidosDe, leerStockAlmacen } from "../_compartido/app.ts";
 import { leerStock, type Pestanas } from "../_compartido/google.ts";
-import { ajustesStock, calcularStock, type ConfigR3 } from "../_compartido/r3.ts";
+import { ajustesStock, calcularStock, type ConfigR3, textosFaltas } from "../_compartido/r3.ts";
 import { guardarCobertura } from "../_compartido/r4.ts";
 import type { Cajas } from "../_compartido/pedidos.ts";
 import { CORS, error, quienLlama, responder, rpc } from "../_compartido/servidor.ts";
@@ -67,14 +68,16 @@ Deno.serve(async (req) => {
     const leidoEn = new Date().toISOString();
 
     if (ctx.rol !== "operario") {
-      return responder({ lista: r.lista, faltas: r.faltas, avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
+      return responder({ lista: r.lista, faltas: textosFaltas(r), avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
     }
     const guardado = await rpc<Record<string, unknown>>("servidor_guardar_stock", {
       p_persona: persona, p_jornada: ctx.jornada_id, p_lote: ctx.turno, p_lectura: lecturaId,
-      p_lista: r.lista, p_faltas: r.faltas,
+      p_lista: r.lista,
+      // T-0031: lo que tiene poco granel va con su producto, para que el aviso sea uno por producto y día.
+      p_faltas: [...r.faltas, ...r.granelCorto.map((g) => ({ producto: g.producto, texto: g.texto }))],
     });
     if (guardado.error) return responder(guardado);
-    return responder({ ...guardado, lote: ctx.turno, faltas: r.faltas, avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
+    return responder({ ...guardado, lote: ctx.turno, faltas: textosFaltas(r), avisos: r.avisos, excluidos: r.excluidos, datos_leidos_en: leidoEn });
   } catch (e) {
     console.error(e);
     return responder(error("ERROR_INTERNO", "Algo ha fallado en el servidor. Vuelve a intentarlo; si sigue, avisa a Administración."), 500);

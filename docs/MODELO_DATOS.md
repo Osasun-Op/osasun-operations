@@ -265,7 +265,7 @@ pendiente ──iniciar──▶ en_curso ──terminar──▶ hecha
 | Pulsar dos veces «iniciar» o «Terminada» | Cambios condicionados al estado; la segunda devuelve lo ya hecho | ✅ 02 |
 | Tocar una caja dos veces | `cantidad_hecha` se fija con un valor absoluto | ✅ 07 |
 | Pegar el mismo reparto dos veces | Huella del texto; un solo aceptado por jornada y tipo | ✅ 07 |
-| Pedir la lista de stock dos veces en el turno | Un lote por turno; candado por jornada | ✅ 07 |
+| Pedir la lista de stock dos veces | Con el stock de la app, no se calcula si quedan referencias sin empezar (T-0031); con la hoja, un lote por turno; candado por jornada | ✅ 07 y 64 |
 | Repetir un pedido de cliente; volver a guardar el reparto que lo lleva | `id_cliente` único; tarea `pedido_tienda:<id>` / `pedido_nacex:<id>` y bolsa con lote `pedido:<id>`, una sola vez | ✅ 17 |
 | Dos tareas activas a la vez | Índice único parcial | ✅ 02 |
 | Arrastrar dos veces | Clave `arrastre:<id de la original>` | ✅ 03 |

@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.98 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.99 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,19 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0029 (los refrescos de las pantallas, rápidos) está en el PR #69, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0029 (los refrescos de las pantallas, rápidos; PR #69) y la T-0031 (producción para el stock con el granel que hay, calculada sola al llegar la tarea; PR #70) se fusionan con el «sí» del propietario a cada PR. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 T-0031 (PR #70; solo en pruebas, producción espera): producción para el stock, solo las cajas que salen con el granel que hay
+
+**Contexto:** decisión del propietario, 29/12/2026 (P-R3a). BZ1 pedía 17 cajas de 4 gr y 14 de 10 gr, 208 g, con 133 g de granel.
+
+**Lo hecho:**
+1. **Servidor (`lista_stock`, `_compartido/r3.ts`):** `repartirGranel` y `limitarPorGranel`, solo con el stock de la app. El granel de las categorías es el de sus variedades junto, el que ya se usaba.
+2. **Migración `20261229180507_granel_produccion_stock`:** `motor.pedir_lista_stock`, llamada desde `tarea_activa`: al llegar la tarea quita lo que quedaba sin empezar y pide `lista_stock` con una solicitud interna (`net.http_post`, como los correos). `servidor_preparar` y `servidor_guardar_stock`: con el stock de la app, «ya calculada» es que le quedan referencias sin empezar; lo hecho se queda en su lote (`manana`) y lo nuevo va en otro (`manana:2`). `servidor_guardar_stock` acepta en `p_faltas` también `{ producto, texto }`: un aviso por producto y día, que se pone al día si sigue sin empezar.
+3. **Pruebas:** R3-28 a R3-33 en `r3_test.ts` (BZ1, granel de sobra y 0, entre otras) y la SQL 64 (16 comprobaciones).
+4. **Sin cambios en Lovable:** la pantalla ya enseña el motivo y las faltas como llegan.
 
 ---
 
@@ -1399,3 +1411,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.96 | 24/12/2026 | T-0028 (correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden, y lo empezado sin terminar), fusionada en el PR #67. |
 | 1.97 | 29/12/2026 | Urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido, y los avisos en directo juntos en CONTRATOS §7.4), en el PR #68. |
 | 1.98 | 29/12/2026 | T-0029 (los refrescos de las pantallas, rápidos; la prueba 40, corregida), en el PR #69. |
+| 1.99 | 29/12/2026 | T-0031 (producción para el stock, solo las cajas que salen con el granel que hay), en el PR #70. |
