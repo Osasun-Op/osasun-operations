@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.97 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.98 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido) está en el PR #68, que se fusiona con el «sí» del propietario a ese PR. No tiene ticket: la pidió el propietario directamente. Solo en pruebas; producción espera.
+Ninguna nueva. La T-0029 (los refrescos de las pantallas, rápidos) está en el PR #69, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 Urgencia del 29/12/2026 (PR #68; solo en pruebas, producción espera): lo que va de camino a las tiendas, rápido
+## 7.0 T-0029 (PR #69; solo en pruebas, producción espera): los refrescos de las pantallas, rápidos
+
+**Contexto:** 29/12/2026, entre las 11:35 y las 11:51 se cortaron por tiempo 6 llamadas sin ráfaga: 3 `marcar_cajas`, 2 `tienda_hoy` y 1 `tarea_activa`.
+
+**Lo hecho:**
+1. **Migración `20261229175028_refrescos_rapidos`:** `motor.paradas_bolsas` saca las paradas de las líneas del reparto (antes, de `motor.reparto_detalle_json`, que monta también el texto del WhatsApp); `motor.seguimiento_reparto_json` las lee una vez, no cuatro; `motor.tarea_tienda_json` mira cada punto una vez. Las demás funciones de los refrescos pasan de `sql` a `plpgsql` con el mismo texto: una función `sql` con `set search_path` se vuelve a planificar en cada llamada; una `plpgsql` guarda el plan en la conexión.
+2. **Pruebas:** la 63 es nueva (11 comprobaciones) y compara con las funciones de antes. La 40 fallaba por la prueba, no por la app: los días que simula (del 22 al 29/12/2026) ya se han vivido en pruebas, con sus turnos cerrados, y terminaba el recuento sin contar (en pruebas se cuenta en la app desde T-0023). Ahora aparta esos días, apaga ese interruptor para sí misma y cierra su último turno: 40 de 40 en pruebas y en local. La 62 tarda más de 60 s entera en pruebas (compara con la función lenta de antes): se pasa por partes.
+3. **Medidas:** en pruebas, media en ms, antes → después, con los datos del 29/12 y las mismas consultas: `tarea_activa` 13,9 → 2,2; `marcar_cajas` 18,4 → 6,5; `tienda_hoy` (Portugalete) 40,2 → 17,9; `estado_actual` 19,3 → 10,0. Antes de cerrar se compararon 619 respuestas reales con las funciones de antes (operario y las 8 tiendas a varias horas, todos los repartos, las tareas de 20 días): iguales.
+
+**Para las siguientes:** una función que se llame en cada refresco, en `plpgsql`; y no usar `reparto_detalle_json` si solo hacen falta las tiendas.
+
+---
+
+## 7.0 Urgencia del 29/12/2026 (fusionada en el PR #68; solo en pruebas, producción espera): lo que va de camino a las tiendas, rápido
 
 **Contexto:** el propietario, 29/12/2026, en plena prueba larga: a las 8:57 la pantalla del operario se quedó parada con «canceling statement due to statement timeout», y a las 10:44 «Modificar reparto» dio error del servidor y luego salió todo a 0. Son dos causas distintas.
 
@@ -1385,3 +1398,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.95 | 23/12/2026 | T-0026, segunda parte (reparto recibido, «Retirar producto» y atascados en el stock de las tiendas), fusionada en el PR #66. |
 | 1.96 | 24/12/2026 | T-0028 (correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden, y lo empezado sin terminar), fusionada en el PR #67. |
 | 1.97 | 29/12/2026 | Urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido, y los avisos en directo juntos en CONTRATOS §7.4), en el PR #68. |
+| 1.98 | 29/12/2026 | T-0029 (los refrescos de las pantallas, rápidos; la prueba 40, corregida), en el PR #69. |
