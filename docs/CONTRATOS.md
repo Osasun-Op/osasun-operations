@@ -5,6 +5,7 @@
 > **Cambios en 1.49 (T-0032) — para Lovable (agente del panel): «Se fabrica con materias primas» en cada producto.** 🧪 = solo en pruebas. Antes iba por categoría; ahora lo dice cada producto.
 > 1. **Panel, «Catálogo» (§4.6):** en cada producto, la casilla **«Se fabrica con materias primas»**, junto a «Se pesa a granel». `catalogo_productos()` trae **`se_fabrica_con_materias_primas`** (`true`/`false`) en cada producto y `guardar_producto` recibe **`se_fabrica_con_materias_primas`**. Sin mandarlo (o `null`): el producto que ya existe se queda como estaba; el nuevo toma el de su categoría. **Al crear, no mandarlo si no se ha elegido:** mandar `false` lo deja en No aunque sea de CBDX.
 > 2. **«Añadir entrada» (§3.24): nada.** `con_materias_primas` llega igual; ahora sale del producto.
+> 3. **`stock_almacen` (§4.8): una entrada cuenta al momento**, también en un producto sin recuento: `esperado` y `movimientos` traen cifra aunque `contado` y `contado_en` sean `null`.
 
 > **Cambios en 1.48 (T-0031) — para Lovable: nada.** 🧪 = solo en pruebas. `lista_stock` (§3.9) pide solo las cajas que salen con el granel que hay. La forma de la respuesta no cambia: `faltas` puede traer también «granel de BZ1 (unos 75 g)», y un elemento recortado lleva `pedidas` (las que pedía) y lo explica en `motivo`. Y la lista se calcula sola cada vez que llega la tarea: aparece unos segundos después, sin tocar «Preparar la lista».
 
@@ -1074,7 +1075,7 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
   cajas: [ { categoria, lineas: [ { tipo: "cajas", producto_id, formato_id, materia_prima_id, texto, esperado, contado, contado_en, movimientos } ] } ],
   gramos: [ { categoria, lineas: [ { tipo: "granel" | "materia_prima", … lo mismo } ] } ] }
 ```
-- `esperado` = `contado` (el último recuento de esa línea, a las `contado_en`) + `movimientos` (entradas, producción y salidas desde entonces). Sin recuento todavía: los tres `null`. `sin_recuento`: cuántas líneas están así.
+- `esperado` = `contado` (el último recuento de esa línea, a las `contado_en`) + `movimientos` (entradas, producción y salidas desde entonces). Sin recuento todavía (T-0032 🧪): `contado` y `contado_en`, `null`; con alguna entrada o producción, `esperado` = `movimientos`, desde 0; sin ninguna, los tres `null`. `sin_recuento`: cuántas líneas no se han contado nunca.
 - Lo que se vende por unidad va en `cajas` (unidades). El último grupo de `gramos` es «Materias primas».
 
 **`merma_almacen(desde, hasta)`** → las diferencias de los recuentos entre esas fechas (las dos, obligatorias; un año como mucho):

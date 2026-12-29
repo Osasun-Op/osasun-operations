@@ -457,7 +457,7 @@ Son las del recuento (T-0023):
 
 ### 7.2 Stock esperado
 
-**Esperado = lo último contado + lo movido después**, por línea. Sin recuento todavía, no hay esperado (`null`). Funciones: `motor.movimientos_stock_almacen(desde)` y `motor.stock_almacen_esperado(a_las)`. Los movimientos no se guardan: se leen al momento de lo que ya está en la base de datos.
+**Esperado = lo último contado + lo movido después**, por línea. **Sin recuento todavía** (T-0032; propietario, 29/12/2026: «una entrada debería contar inmediatamente al stock»), la línea parte de 0 en su primera entrada o producción y suma lo movido desde ahí; sin ninguna, no hay esperado (`null`). El recuento la sigue pidiendo y, al contarla, manda lo contado. Funciones: `motor.movimientos_stock_almacen(desde)` y `motor.stock_almacen_esperado(a_las)`. Los movimientos no se guardan: se leen al momento de lo que ya está en la base de datos.
 
 | Movimiento | Línea | Cuándo cuenta | Cantidad |
 | --- | --- | --- | --- |
@@ -528,7 +528,7 @@ Con `stock_almacen_activo` en `true`, todo lo que hoy lee el stock del almacén 
    - las **materias primas**;
    - las **exclusiones**.
 
-   Sin recuento todavía, el dato va vacío y se avisa («todavía no tiene recuento en la app»), nunca se cuenta como 0.
+   Sin recuento ni entradas todavía, el dato va vacío y se avisa («todavía no tiene recuento en la app»), nunca se cuenta como 0.
 2. **R1 y las listas:** el catálogo de las listas son los productos y formatos del catálogo. Entran también los que van por unidad, y «Calcular» usa sus cajas. Un nombre de la hoja ya no vale en una lista nueva (`REFERENCIA_NO_EXISTE`). Lo ya guardado con nombres de la hoja se sigue encontrando por `nombres_hoja`.
 3. **R3, como la hoja** (propietario, 22/12/2026): contador = cajas de todas partes − una semana de ventas, como «CAJAS TOTALES HECHAS» (0 = una semana cubierta). Las cajas de todas partes = las del almacén según la app (ya llevan lo producido y lo salido) + las de las tiendas + lo que va de camino (punto 4). No se suman los ajustes R1c. La fórmula de siempre: cajas = 35 % del consumo − contador. La frase dice de dónde sale: «Tienes −27,75 (hay 14 entre el almacén, las tiendas y lo que va de camino, menos una semana de ventas)». Las categorías que se producen por categoría (Invernadero, Flores Indoor) van con su nombre del catálogo y sus variedades con granel. Las exclusiones de `stock_excluidos` (con nombres de la hoja) se buscan en el catálogo: un nombre de categoría excluye todos sus productos; sin formato, todos los formatos.
 4. **R4, en gramos, como la hoja:**

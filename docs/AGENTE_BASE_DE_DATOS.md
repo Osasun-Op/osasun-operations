@@ -91,8 +91,9 @@ Ninguna nueva. La T-0032 («se fabrica con materias primas» por producto) está
 **Lo hecho:**
 1. **Migración `20261229190028_fabrica_por_producto`:** columna `catalogo_productos.se_fabrica_con_materias_primas` (los que ya existían, el de su categoría; Lemoncello CBDX, no). El de `catalogo_categorias` queda solo como valor de los productos nuevos.
 2. **Funciones:** `opciones_entrada_almacen_de` y `anadir_entrada_almacen_de` miran el del producto. `guardar_producto_de`, `api_guardar_producto` y `public.guardar_producto`: un parámetro más, `se_fabrica_con_materias_primas` (null = como estaba; nuevo, el de su categoría). `catalogo_productos_de` lo devuelve.
-3. **Pruebas:** la 65, nueva. La 57 y la 58 ponen el dato en sus productos.
-4. **Pendiente en Lovable (agente del panel):** la casilla en «Catálogo» (`CONTRATOS.md` §4.6).
+3. **Una entrada cuenta al momento** (propietario, el mismo día, al ver que sus 1000 g no salían): migración `20261229191202_entrada_sin_recuento`. `stock_almacen_esperado`, sin recuento, parte de 0 en la primera entrada o producción de la línea; devuelve también `desde`, que usan `almacen_ahora_de` y `calcular_pedido`.
+4. **Pruebas:** la 65 y la 66, nuevas. La 57 y la 58 ponen el dato en sus productos.
+5. **Pendiente en Lovable (agente del panel):** la casilla en «Catálogo» (`CONTRATOS.md` §4.6).
 
 ---
 
@@ -1424,4 +1425,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.97 | 29/12/2026 | Urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido, y los avisos en directo juntos en CONTRATOS §7.4), en el PR #68. |
 | 1.98 | 29/12/2026 | T-0029 (los refrescos de las pantallas, rápidos; la prueba 40, corregida), en el PR #69. |
 | 1.99 | 29/12/2026 | T-0031 (producción para el stock, solo las cajas que salen con el granel que hay), en el PR #70. |
-| 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto), en el PR #71. |
+| 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto; una entrada cuenta en el stock también sin recuento), en el PR #71. |
