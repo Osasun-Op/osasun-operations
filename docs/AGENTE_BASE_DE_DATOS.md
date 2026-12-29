@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 1.96 · **Fecha:** 24/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 1.97 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,21 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0028 (correo de cierre del almacén con inicio, fin y minutos de cada tarea, y lo empezado sin terminar) está en el PR #67, que se fusiona con el «sí» del propietario a ese PR. Solo en pruebas; producción espera.
+Ninguna nueva. La urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido) está en el PR #68, que se fusiona con el «sí» del propietario a ese PR. No tiene ticket: la pidió el propietario directamente. Solo en pruebas; producción espera.
+
+---
+
+## 7.0 Urgencia del 29/12/2026 (PR #68; solo en pruebas, producción espera): lo que va de camino a las tiendas, rápido
+
+**Contexto:** el propietario, 29/12/2026, en plena prueba larga: a las 8:57 la pantalla del operario se quedó parada con «canceling statement due to statement timeout», y a las 10:44 «Modificar reparto» dio error del servidor y luego salió todo a 0. Son dos causas distintas.
+
+**Lo hecho:**
+1. **Migración `20261229094937_en_camino_tiendas_rapido`:** `motor.en_camino_tiendas` busca cada nombre de la hoja una sola vez y descarta antes las bolsas que ya no pueden ir de camino. En pruebas, de 4,5 s a 0,13 s (medido con la primera versión), y `servidor_stock_app` con la definitiva, de unos 5 s a 0,6–0,9 s. Mismas reglas.
+   - La primera versión se aplicó con la urgencia a las 10:49 y no contaba las bolsas de más de 7 días de una tienda sin ventas en la tablet pero con recuento. No afectó a nadie (todas las tiendas tienen las ventas encendidas). Se corrigió al escribir la prueba 62, y pruebas tiene ya la versión de este PR; en el historial de migraciones queda guardado el texto de la primera.
+2. **CONTRATOS 1.47, §7.4:** las pantallas juntan los avisos en directo. El contrato decía «ante cualquier cambio, volver a pedir la función», sin más, y la pantalla lo hacía por cada fila.
+3. **Pruebas:** la 62 es nueva (11 comprobaciones) y compara con la función de antes.
+
+**Pendiente, fuera de este PR (pantallas, un solo encargo al agente de pantallas del almacén):** juntar los avisos en directo, y que «Modificar reparto» no guarde un borrador vacío ni «Reintentar» se salte el reparto guardado.
 
 ---
 
@@ -1370,3 +1384,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.94 | 22/12/2026 | T-0026 (Rentería y Donosti, un solo stock: envío recibido al stock, en camino hasta confirmarlo, recuento conjunto y correo), fusionada en el PR #65. |
 | 1.95 | 23/12/2026 | T-0026, segunda parte (reparto recibido, «Retirar producto» y atascados en el stock de las tiendas), fusionada en el PR #66. |
 | 1.96 | 24/12/2026 | T-0028 (correo de cierre del almacén con inicio, fin y minutos trabajados de cada tarea, por orden, y lo empezado sin terminar), fusionada en el PR #67. |
+| 1.97 | 29/12/2026 | Urgencia del 29/12/2026 (lo que va de camino a las tiendas, rápido, y los avisos en directo juntos en CONTRATOS §7.4), en el PR #68. |
