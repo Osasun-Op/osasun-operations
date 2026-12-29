@@ -328,6 +328,11 @@ end;
 $$;
 
 -- 6. Permisos -----------------------------------------------------------------------------------------
+-- Las dos de abajo miran el día de verdad (now()). El 29/12/2026 es también el último día simulado, con su turno abierto:
+-- se cierra antes, para que la prueba dé lo mismo cualquier día (T-0029).
+update public.turnos_tienda set terminado_en = greatest(now(), empezado_en), terminado_solo = true
+ where persona_tienda_id is null and terminado_en is null
+   and jornada_id in (select id from public.jornadas where persona_id = '00000000-0000-4000-a000-000000000001');
 select pg_temp.como('00000000-0000-4000-a000-000000000002');  -- Administración
 select pg_temp.comprobar('Administración no ficha en esta tarea (NO_AUTORIZADO)',
   public.empezar_turno_almacen() -> 'error' ->> 'codigo' = 'NO_AUTORIZADO'
