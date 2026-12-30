@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.01 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.02 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,21 +80,33 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos) está en el PR #72, que se fusiona con el «sí» del propietario a ese PR. La T-0032 está fusionada (PR #71). Solo en pruebas; producción espera.
+T-0041 (quitar `almacen_ahora` de `estado_actual`), en el PR #73, que se fusiona con el «sí» del propietario a ese PR. La urgencia del 30/12/2026 está fusionada (PR #72). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 Urgencia del 30/12/2026 (PR #72; solo en pruebas, producción espera): los movimientos del stock del almacén, rápidos
+## 7.0 T-0041 (PR #73; solo en pruebas, producción espera): `estado_actual` sin `almacen_ahora`
+
+**Encargo (decisión del propietario, 30/12/2026):** quitar `almacen_ahora` de la respuesta de `estado_actual`; lo demás, igual. El coordinador comprobó en Lovable que ninguna pantalla lo lee.
+
+**Lo hecho:**
+1. **Migración `20261230210630_estado_actual_sin_almacen_ahora`:** `public.estado_actual` devuelve lo de `motor.api_estado_actual` y nada más. Mismos permisos.
+2. **Se quedan** `motor.almacen_ahora_de` y `motor.api_almacen_ahora`: con la primera se comprueban las cuentas del almacén (pruebas 19, 58 y 66).
+3. **Pruebas cambiadas a propósito:** la 19 y la 20 comprobaban que el bloque seguía; ahora comprueban que no está y que lo demás es igual.
+4. **Medidas en pruebas con datos reales:** `public.estado_actual`, la que llama el panel, de unos 160 a unos 14 ms (6 llamadas seguidas; la primera, 195 y 37), y la respuesta, de 20,6 a 9,7 KB. Lo demás de la respuesta, idéntico. El operario sigue sin poder usarla (NO_AUTORIZADO). Aplicada a las 22:06, con el turno cerrado.
+
+---
+
+## 7.0 Urgencia del 30/12/2026 (fusionada en el PR #72; solo en pruebas, producción espera): los movimientos del stock del almacén, rápidos
 
 **Contexto:** 30/12/2026, de 11:01 a 11:09, el servidor de pruebas fue lento para todos y se cortaron 106 consultas por el límite de 8 s, justo al abrir las tiendas, con el operario marcando bolsas y el panel abierto. Eran unas 40 peticiones por minuto, sin ráfaga: hasta iniciar sesión tardaba varios segundos. Marcar cajas no es lento: a las 11:10, 12 marcas de 0,15 s.
 
 **Lo hecho:**
-1. **Tamaño del servidor:** por su memoria era Nano, el más pequeño. El propietario lo subió a **Small** a las 11:21. Que se quedaba sin procesador es lo más probable, no está comprobado: desde aquí no se ve la gráfica de uso.
+1. **Tamaño del servidor:** por su memoria era Nano, el más pequeño. El propietario lo subió a **Small** a las 11:21. Que se quedaba sin procesador es lo más probable, no está comprobado: desde aquí no se ve la gráfica de uso. Con Small, de 11:30 a 11:35 el operario marcó las 106 cajas que faltaban sin errores (0,1 s como mucho cada una).
 2. **Migración `20261230102559_movimientos_almacen_rapidos`:** `motor.movimientos_stock_almacen` busca cada nombre de la hoja una sola vez, no una por línea. La recorre dos veces `almacen_ahora`, que va en cada `estado_actual` del panel. Mismas reglas.
 3. **Medidas en pruebas, ya con Small:** `estado_actual`, de unos 490 a 142 ms. La función sola, antes de aplicarla: 224 → 51 ms desde el recuento más antiguo; 3.823 → 156 ms con 60 días. Crecía cada día que pasaba sin recontar todas las líneas.
 4. **Pruebas:** la 67 es nueva (9 comprobaciones) y compara con la función de antes. En pruebas se comparó con los datos reales desde cinco momentos: iguales. La 67 no se ha pasado entera allí, por no cargar el servidor con el operario trabajando.
 
-**Para decidir:** el panel no enseña `almacen_ahora` desde el 29/10/2026 (CONTRATOS 1.29), pero se calcula en cada refresco y es casi todo su coste. Propuesta: quitarlo de `estado_actual`. Es un cambio de contrato: antes, comprobar en Lovable que nadie lo lee.
+**Decidido (propietario, 30/12/2026):** quitar `almacen_ahora` de `estado_actual`. Es la T-0041.
 
 **Corrección a la T-0029:** sus medidas de `estado_actual` (19,3 → 10,0 ms) son de `motor.estado_actual_de`, sin `almacen_ahora`. Hay que medir siempre la función pública, que es la que llama la pantalla.
 
@@ -1445,3 +1457,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.99 | 29/12/2026 | T-0031 (producción para el stock, solo las cajas que salen con el granel que hay), en el PR #70. |
 | 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto; una entrada cuenta en el stock también sin recuento), en el PR #71. |
 | 2.01 | 30/12/2026 | Urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos; servidor de pruebas a Small), en el PR #72. |
+| 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #73. La urgencia del 30/12 está fusionada (PR #72). |
