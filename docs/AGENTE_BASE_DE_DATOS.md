@@ -80,19 +80,19 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0041 (quitar `almacen_ahora` de `estado_actual`), en el PR #@@PR@@, que se fusiona con el «sí» del propietario a ese PR. La urgencia del 30/12/2026 está fusionada (PR #72). Solo en pruebas; producción espera.
+T-0041 (quitar `almacen_ahora` de `estado_actual`), en el PR #73, que se fusiona con el «sí» del propietario a ese PR. La urgencia del 30/12/2026 está fusionada (PR #72). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0041 (PR #@@PR@@; solo en pruebas, producción espera): `estado_actual` sin `almacen_ahora`
+## 7.0 T-0041 (PR #73; solo en pruebas, producción espera): `estado_actual` sin `almacen_ahora`
 
 **Encargo (decisión del propietario, 30/12/2026):** quitar `almacen_ahora` de la respuesta de `estado_actual`; lo demás, igual. El coordinador comprobó en Lovable que ninguna pantalla lo lee.
 
 **Lo hecho:**
-1. **Migración `@@VER@@_estado_actual_sin_almacen_ahora`:** `public.estado_actual` devuelve lo de `motor.api_estado_actual` y nada más. Mismos permisos.
+1. **Migración `20261230210630_estado_actual_sin_almacen_ahora`:** `public.estado_actual` devuelve lo de `motor.api_estado_actual` y nada más. Mismos permisos.
 2. **Se quedan** `motor.almacen_ahora_de` y `motor.api_almacen_ahora`: con la primera se comprueban las cuentas del almacén (pruebas 19, 58 y 66).
 3. **Pruebas cambiadas a propósito:** la 19 y la 20 comprobaban que el bloque seguía; ahora comprueban que no está y que lo demás es igual.
-4. **Medidas en pruebas con datos reales:** @@MEDIDAS@@
+4. **Medidas en pruebas con datos reales:** `public.estado_actual`, la que llama el panel, de unos 160 a unos 14 ms (6 llamadas seguidas; la primera, 195 y 37), y la respuesta, de 20,6 a 9,7 KB. Lo demás de la respuesta, idéntico. El operario sigue sin poder usarla (NO_AUTORIZADO). Aplicada a las 22:06, con el turno cerrado.
 
 ---
 
@@ -1457,4 +1457,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.99 | 29/12/2026 | T-0031 (producción para el stock, solo las cajas que salen con el granel que hay), en el PR #70. |
 | 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto; una entrada cuenta en el stock también sin recuento), en el PR #71. |
 | 2.01 | 30/12/2026 | Urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos; servidor de pruebas a Small), en el PR #72. |
-| 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #@@PR@@. La urgencia del 30/12 está fusionada (PR #72). |
+| 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #73. La urgencia del 30/12 está fusionada (PR #72). |
