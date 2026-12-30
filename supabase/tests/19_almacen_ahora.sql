@@ -2,7 +2,8 @@
 -- pedidos de tienda que activan el reparto (Tarea 14, ESTADO v1.27 §5 R1c y
 -- decisión del propietario del 28/10/2026). Lo que la base de datos da a las
 -- funciones del servidor (servidor_preparar.almacen y .comprometido), el panel
--- (estado_actual.almacen_ahora) y el «coge / haz». Los cálculos con la hoja
+-- (motor.almacen_ahora_de; fuera de estado_actual desde la T-0041) y el «coge
+-- / haz». Los cálculos con la hoja
 -- (el hueco, el envío, R3) están en _compartido/*_test.ts. Semana del
 -- 07/12/2026. Transacción deshecha al final.
 
@@ -235,15 +236,15 @@ begin
 end;
 $$;
 
--- estado_actual: el bloque almacen_ahora (solo Administración) ------------------------
+-- estado_actual: sin el bloque almacen_ahora (T-0041) ------------------------
 select pg_temp.como('00000000-0000-4000-a000-000000000002');
 do $$
 declare
   r jsonb := public.estado_actual();
 begin
-  perform pg_temp.comprobar('estado_actual trae almacen_ahora (recuento, lectura, referencias y en camino) sin cambiar el resto',
-    r ? 'almacen_ahora' and r -> 'almacen_ahora' ? 'recuento_en' and r -> 'almacen_ahora' ? 'referencias'
-    and r -> 'almacen_ahora' ? 'en_camino' and r ? 'reparto_de_hoy' and r ? 'en_curso' and not r ? 'error', r::text);
+  perform pg_temp.comprobar('estado_actual ya no trae almacen_ahora; lo demás, igual que lo que calcula el motor',
+    not r ? 'almacen_ahora' and r ? 'reparto_de_hoy' and r ? 'en_curso' and not r ? 'error'
+    and r = motor.api_estado_actual(), r::text);
 end;
 $$;
 reset role;

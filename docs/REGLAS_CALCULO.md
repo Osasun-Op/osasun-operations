@@ -541,7 +541,7 @@ Con `stock_almacen_activo` en `true`, todo lo que hoy lee el stock del almacén 
    - lo que hay en el almacén = el esperado de la app ahora, sin lo que haya hecho el propio pedido;
    - lo apartado (pendiente de salir) se resta igual;
    - las referencias se buscan en el catálogo, con el nombre de la hoja o del catálogo;
-   - `calculo.origen` y `almacen_ahora.origen`: «app» u «hoja».
+   - `calculo.origen` y el `origen` de `motor.almacen_ahora_de`: «app» u «hoja».
 6. **Producción a mano** (duda 1 de §7.7, «sí»; minis y lo que se haga fuera de las listas): «Añadir entrada» de tipo `produccion`, con cajas de un producto y un formato con gramos. Suman cajas y restan del granel cajas × gramos, desde su hora, como una lista.
 7. **Nombres de la hoja con gramos:** un nombre puede ir a un producto u otro según los gramos del formato («T BALLS / GELATO DRY» 2g → Temple Balls 2 gr; 4g → Gelato Dry 4 gr). Primero se busca el nombre con los gramos; si no, el nombre solo.
 

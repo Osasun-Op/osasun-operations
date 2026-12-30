@@ -124,8 +124,8 @@ do $$
 declare
   r jsonb := public.estado_actual();
 begin
-  perform pg_temp.comprobar('Administración: estado_actual trae tiempo_libre y cobertura_baja, y sigue con almacen_ahora',
-    r ?& array['tiempo_libre', 'cobertura_baja', 'almacen_ahora', 'hoy', 'en_curso', 'lectura_sheets']
+  perform pg_temp.comprobar('Administración: estado_actual trae tiempo_libre y cobertura_baja, sin almacen_ahora (T-0041)',
+    not r ? 'almacen_ahora' and r ?& array['tiempo_libre', 'cobertura_baja', 'hoy', 'en_curso', 'lectura_sheets']
     and r -> 'cobertura_baja' ?& array['datos_leidos_en', 'productos', 'avisos'], r::text);
   perform pg_temp.comprobar('Nadie con sesión puede guardar la cobertura (solo el servidor)',
     pg_temp.rechazada($q$select public.servidor_guardar_cobertura(gen_random_uuid(), '{}')$q$));
