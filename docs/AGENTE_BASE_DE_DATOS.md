@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.00 · **Fecha:** 29/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.01 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,7 +80,25 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-Ninguna nueva. La T-0032 («se fabrica con materias primas» por producto) está en el PR #71, que se fusiona con el «sí» del propietario a ese PR. La T-0029 y la T-0031 están fusionadas (PR #69 y #70). Solo en pruebas; producción espera.
+Ninguna nueva. La urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos) está en el PR #72, que se fusiona con el «sí» del propietario a ese PR. La T-0032 está fusionada (PR #71). Solo en pruebas; producción espera.
+
+---
+
+## 7.0 Urgencia del 30/12/2026 (PR #72; solo en pruebas, producción espera): los movimientos del stock del almacén, rápidos
+
+**Contexto:** 30/12/2026, de 11:01 a 11:09, el servidor de pruebas fue lento para todos y se cortaron 106 consultas por el límite de 8 s, justo al abrir las tiendas, con el operario marcando bolsas y el panel abierto. Eran unas 40 peticiones por minuto, sin ráfaga: hasta iniciar sesión tardaba varios segundos. Marcar cajas no es lento: a las 11:10, 12 marcas de 0,15 s.
+
+**Lo hecho:**
+1. **Tamaño del servidor:** por su memoria era Nano, el más pequeño. El propietario lo subió a **Small** a las 11:21. Que se quedaba sin procesador es lo más probable, no está comprobado: desde aquí no se ve la gráfica de uso.
+2. **Migración `20261230102559_movimientos_almacen_rapidos`:** `motor.movimientos_stock_almacen` busca cada nombre de la hoja una sola vez, no una por línea. La recorre dos veces `almacen_ahora`, que va en cada `estado_actual` del panel. Mismas reglas.
+3. **Medidas en pruebas, ya con Small:** `estado_actual`, de unos 490 a 142 ms. La función sola, antes de aplicarla: 224 → 51 ms desde el recuento más antiguo; 3.823 → 156 ms con 60 días. Crecía cada día que pasaba sin recontar todas las líneas.
+4. **Pruebas:** la 67 es nueva (9 comprobaciones) y compara con la función de antes. En pruebas se comparó con los datos reales desde cinco momentos: iguales. La 67 no se ha pasado entera allí, por no cargar el servidor con el operario trabajando.
+
+**Para decidir:** el panel no enseña `almacen_ahora` desde el 29/10/2026 (CONTRATOS 1.29), pero se calcula en cada refresco y es casi todo su coste. Propuesta: quitarlo de `estado_actual`. Es un cambio de contrato: antes, comprobar en Lovable que nadie lo lee.
+
+**Corrección a la T-0029:** sus medidas de `estado_actual` (19,3 → 10,0 ms) son de `motor.estado_actual_de`, sin `almacen_ahora`. Hay que medir siempre la función pública, que es la que llama la pantalla.
+
+**Antes de abrir producción:** mirar el tamaño de su servidor.
 
 ---
 
@@ -1426,3 +1444,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 1.98 | 29/12/2026 | T-0029 (los refrescos de las pantallas, rápidos; la prueba 40, corregida), en el PR #69. |
 | 1.99 | 29/12/2026 | T-0031 (producción para el stock, solo las cajas que salen con el granel que hay), en el PR #70. |
 | 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto; una entrada cuenta en el stock también sin recuento), en el PR #71. |
+| 2.01 | 30/12/2026 | Urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos; servidor de pruebas a Small), en el PR #72. |
