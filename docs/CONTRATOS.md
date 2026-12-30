@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.50 · **Fecha:** 30/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.51 · **Fecha:** 30/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.51 (T-0033) — para Lovable: nada.** 🧪 = solo en pruebas. Una venta no se resta dos veces por el recuento de la tienda (decisión del propietario, 30/12/2026). Ninguna función cambia de forma; cambia lo que hacen con el stock (§9.28, «Ventas después del recuento»):
+> 1. **`anular_venta`** devuelve siempre al stock todo lo que restó la venta, también después del recuento.
+> 2. **`vender`**, después del recuento de ese día: si de ese producto faltaron cajas, la venta las cubre primero y solo resta lo que pase.
+> 3. `movimientos_stock_tienda` (lectura de Administración) puede traer un `motivo` nuevo, **`cubierta`**, en positivo.
 
 > **Cambios en 1.50 (T-0041) — para Lovable: nada.** 🧪 = solo en pruebas. `estado_actual` (§4.3) ya no trae `almacen_ahora` (decisión del propietario, 30/12/2026). Ninguna pantalla lo lee (comprobado en Lovable por el coordinador). Lo demás de la respuesta no cambia. El stock del almacén se mira en `stock_almacen` (§4.8).
 
@@ -1756,7 +1761,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - `aprobar: true`: la venta queda anulada y, si había venta correcta, se guarda **con la fecha, la hora y la persona de la original**. **El stock no se toca** (son días pasados). `aprobar: false`: la venta sigue como estaba. `nota`: opcional, 200 caracteres como mucho.
 - Errores: `ESTADO_NO_VALIDO` («Esta petición ya está decidida.»), `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `NO_AUTORIZADO`.
 
-**Desde la Tarea 50 (§9.28):** con ventas en la tablet, el cierre de caja se cuadra con la Z (`cuadrar_caja`) y hay recuento de cajas. **Al anular una venta de hoy, solo vuelven al stock las cajas movidas después de contar esa línea en el último recuento** (lo de antes ya está en lo contado). El reparto y los envíos aún no suman al stock de la tienda (T-0022).
+**Desde la Tarea 50 (§9.28):** con ventas en la tablet, el cierre de caja se cuadra con la Z (`cuadrar_caja`) y hay recuento de cajas. **Al anular una venta de hoy vuelve siempre al stock todo lo que restó**, también después del recuento (T-0033; antes, solo lo movido después de contar). El reparto y los envíos aún no suman al stock de la tienda (T-0022).
 
 ### 9.28 Recuento de cajas y cierre de caja con la app: `recuento_cajas` · `contar_cajas` · `terminar_recuento` · `cuadrar_caja` 🧪 (T-0021 · Tarea 50)
 Solo en las tiendas con `ventas_tienda_activa` (`tienda_hoy().ventas_activas: true`; propias y franquicias). Con `false`, ninguna de estas funciones sirve (`NO_AUTORIZADO` «Las ventas en la tablet todavía no están activadas en esta tienda.»), no sale el recuento y el cierre de caja sigue con `cerrar_caja` (§9.14). Decisiones del propietario del 14/12/2026.
@@ -1777,7 +1782,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **`contar_cajas(id_cliente, tarea_id, conteo)`** (tablet) → lo mismo que `recuento_cajas`, con `ya_guardado`
 - `conteo`: `[ { producto_id, formato_id, cajas } ]`, `cajas` entero de 0 a 9999, sin repetir líneas. Se cuenta **todo de una vez**.
 - **Primera vuelta:** todas las líneas de `recuento_cajas` (puede llevar alguna más de un producto activo que no salía, por ejemplo cajas de algo que estaba a 0). Si falta alguna: `DATOS_NO_VALIDOS` «Faltan por contar: …» con **`faltan`** (las líneas, como en `categorias`). Las que coinciden con la app quedan fijadas; si alguna no coincide, vuelve `estado: "recontar"` con **solo esas**, sin decir la cifra.
-- **Segunda vuelta:** solo esas líneas, todas (si no, `DATOS_NO_VALIDOS`). Lo que se cuenta ahora queda como bueno: **el stock de esa línea pasa a ser lo contado en ese momento** y la diferencia se guarda (va al correo). Las ventas de después siguen restando. Vuelve `estado: "contado"`.
+- **Segunda vuelta:** solo esas líneas, todas (si no, `DATOS_NO_VALIDOS`). Lo que se cuenta ahora queda como bueno: **el stock de esa línea pasa a ser lo contado en ese momento** y la diferencia se guarda (va al correo). Las ventas de después siguen restando, salvo las que cubren cajas que faltaron (T-0033, abajo). Vuelve `estado: "contado"`.
 - Repetir la llamada con el mismo `id_cliente` devuelve lo mismo sin guardar otra vez (`ya_guardado: true`).
 - Errores: `TODAVIA_NO` (antes de su hora), `ESTADO_NO_VALIDO` («Ya está todo contado: pulsa «Está todo contado».», la tarea ya cerrada o pasada la hora), `DATOS_NO_VALIDOS`, `SIN_PERSONA`, `NO_ENCONTRADO`.
 
@@ -1803,6 +1808,12 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 - `recuento_cajas` y `contar_cajas` traen **`grupo: { nombre, tiendas, faltan }`**. Las líneas son las del stock de las dos (activos con stock distinto de 0 entre las dos); cada una cuenta lo de su tienda.
 - **Sin segunda vuelta:** la primera vuelta deja `estado: "contado"`. Cuando ha contado la última, la app fija la suma (lo contado por cada una + lo vendido o recibido en su tienda desde que contó) y guarda la diferencia. Si una no cuenta ese día, no se fija nada.
 - `terminar_recuento` y el cierre de caja, como siempre, cada una el suyo.
+
+**Ventas después del recuento** (T-0033 🧪, propietario, 30/12/2026). Solo cuenta el recuento de ese día y de esa tienda (Rentería y Donosti, juntas):
+- **Anular** devuelve siempre las cajas al stock. Si se mete la venta otra vez, resta otra vez: el stock queda en lo contado.
+- **Una venta apuntada después** de contar un producto del que **faltaron cajas** cubre primero esa falta y no la resta otra vez; solo resta lo que pase. Cada caja que falta la cubre una sola venta. Si no faltó nada, resta normal. Los regalos de la venta cuentan igual.
+- Una venta anulada y metida otra vez gasta primero las cajas que devolvió la anulación. Anular una venta que cubría devuelve lo que restó de verdad, y esa falta queda libre para la siguiente.
+- No cubren ni cambian: la reposición apuntada después del recuento, las entregas de pendientes, las retiradas ni los atascados.
 
 **Correo de las tiendas (21:45, `ESTADO_DEL_SISTEMA.md` E2-8):** un apartado más, «VENTAS EN LA TABLET · recuento de cajas y cierre de caja», solo si ese día abre alguna tienda con ventas activas: por tienda, el recuento («sin hacer», «sin diferencias (N líneas)» o las diferencias, línea a línea, con lo contado y lo que decía la app) y el cierre de caja («coincide con la Z», «NO coincide con la Z … : «motivo»» o «sin hacer»). Rentería y Donosti, con el recuento conjunto, van juntas: «Gipuzkoa (Donosti + Rentería):», el recuento sumado («contadas 5 (Donosti 1 + Rentería 4), la app decía 6 (faltan 1)», o «sin hacer en Donosti») y «- Donosti · Cierre de caja: …», «- Rentería · Cierre de caja: …».
 
