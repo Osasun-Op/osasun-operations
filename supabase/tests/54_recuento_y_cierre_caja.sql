@@ -2,7 +2,7 @@
 -- todo igual (sin recuento, cerrar_caja, punto y correo de siempre). Encendido: la tarea en el último turno 30 minutos
 -- antes de cerrar; líneas (activos con stock distinto de 0, también en negativo; sin desactivados ni stock 0), a
 -- ciegas y por categoría; primera vuelta con todas, segunda solo con las que no coinciden; reintento; stock fijado al
--- contar y ventas de después; «Está todo contado»; anular según el recuento; cuadrar_caja (espera al recuento, motivo,
+-- contar y ventas de después; «Está todo contado»; anular devuelve siempre (T-0033); cuadrar_caja (espera al recuento, motivo,
 -- cierres_caja, efectivo de la bolsa); franquicia; recuento sin hacer (correo, «Explica…», no pasa al día siguiente);
 -- recuento sin nada que contar; permisos. Cuentas, nombres y productos inventados (@osasun.invalid, «Prueba …»).
 -- Transacción deshecha al final.
@@ -297,7 +297,7 @@ begin
 end;
 $$;
 
--- El cierre de caja espera al recuento; «Está todo contado»; anular según el recuento.
+-- El cierre de caja espera al recuento; «Está todo contado»; anular después del recuento.
 do $$
 declare
   f constant date := '2027-02-04';
@@ -336,9 +336,9 @@ begin
   perform motor.anular_venta_de(pg_temp.bas(), pg_temp.v('v1'), 'Prueba: anulada después del recuento', pg_temp.a(f, '20:10'));
   perform motor.anular_venta_de(pg_temp.bas(), pg_temp.v('v2'), 'Prueba: anulada después del recuento', pg_temp.a(f, '20:10'));
   perform motor.anular_venta_de(pg_temp.bas(), pg_temp.v('v3'), 'Prueba: anulada después del recuento', pg_temp.a(f, '20:10'));
-  perform pg_temp.comprobar('Anular: lo vendido antes de contar esa línea no vuelve; lo de después, sí',
-    pg_temp.stock('BASAURI', 'Prueba Amnesia', 'CBDX', '2g') = 4      -- v1 (19:00) no vuelve; v2 (20:04, contada a las 20:02) sí
-    and pg_temp.stock('BASAURI', 'Prueba Kush', 'Invernadero', '4g') = 1  -- v2 (20:04, contada a las 20:05) no vuelve
+  perform pg_temp.comprobar('Anular después del recuento: vuelve todo lo que restó cada venta, también lo de antes de contar (T-0033)',
+    pg_temp.stock('BASAURI', 'Prueba Amnesia', 'CBDX', '2g') = 5      -- v1 (19:00, antes de contar) y v2 (20:04) vuelven
+    and pg_temp.stock('BASAURI', 'Prueba Kush', 'Invernadero', '4g') = 2  -- v2 (20:04, contada a las 20:05) vuelve
     and pg_temp.stock('BASAURI', 'Prueba Kush', 'Invernadero', '10g') = 2 -- v3 (20:07) vuelve
     and (select count(*) from public.ventas where estado = 'anulada') = 3);
 end;

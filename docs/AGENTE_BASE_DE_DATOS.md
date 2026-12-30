@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.02 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.03 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0041 (quitar `almacen_ahora` de `estado_actual`), en el PR #73, que se fusiona con el «sí» del propietario a ese PR. La urgencia del 30/12/2026 está fusionada (PR #72). Solo en pruebas; producción espera.
+T-0033 (una venta no se resta dos veces por el recuento), en el PR #74, que se fusiona con el «sí» del propietario a ese PR. La T-0041 está fusionada (PR #73). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0041 (PR #73; solo en pruebas, producción espera): `estado_actual` sin `almacen_ahora`
+## 7.0 T-0033 (PR #74; solo en pruebas, producción espera): una venta no se resta dos veces por el recuento
+
+**Encargo (decisión del propietario, 30/12/2026):** (1) una anulación siempre devuelve las cajas al stock de la tienda, también después del recuento; (2) una venta apuntada después del recuento, de un producto que en ese recuento salió con cajas de menos, primero cubre esa diferencia y solo resta lo que pase; si no faltaba nada, resta normal. Solo el recuento del mismo día de esa tienda, y una caja que falta la cubre una sola venta. La reposición apuntada después no cambia.
+
+**Lo hecho:**
+1. **Migración `20261230221540_venta_no_resta_dos_veces`:** `motor.anular_venta_guardada` ya no mira el recuento. `motor.guardar_venta` llama al final a `motor.cubrir_recuento` (nueva), que apunta lo cubierto en un movimiento aparte («cubierta», en positivo, con su línea del recuento): la venta guarda el suyo entero y el consumo semanal no cambia.
+2. **Rentería y Donosti:** la diferencia se sabe cuando cuenta la última; `motor.fijar_recuento_grupo` cubre entonces con lo vendido en cada tienda después de contar.
+3. **Concreción para que los dos puntos encajen:** una venta anulada y metida otra vez gasta primero lo que devolvió la anulación. Si no, con otra caja de menos del mismo producto, sobraría una.
+4. **Pruebas:** la 68 es nueva (23 comprobaciones) y la 54 cambia a propósito en «Anular», que comprobaba la regla de antes. Con los datos reales de pruebas, sin guardar nada: quitadas las correcciones a mano del 30/12, la regla nueva deja las 6 líneas de Bilbao y el OG Hunter de Durango en lo contado. La 68 no se pasa en pruebas: necesita una tienda sin stock.
+5. **No se ha tocado ningún dato:** los días 28 y 30/12 ya estaban corregidos a mano.
+
+---
+
+## 7.0 T-0041 (fusionada en el PR #73; solo en pruebas, producción espera): `estado_actual` sin `almacen_ahora`
 
 **Encargo (decisión del propietario, 30/12/2026):** quitar `almacen_ahora` de la respuesta de `estado_actual`; lo demás, igual. El coordinador comprobó en Lovable que ninguna pantalla lo lee.
 
@@ -1458,3 +1471,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.00 | 29/12/2026 | T-0032 («se fabrica con materias primas» por producto; una entrada cuenta en el stock también sin recuento), en el PR #71. |
 | 2.01 | 30/12/2026 | Urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos; servidor de pruebas a Small), en el PR #72. |
 | 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #73. La urgencia del 30/12 está fusionada (PR #72). |
+| 2.03 | 30/12/2026 | T-0033 (una venta no se resta dos veces por el recuento), en el PR #74. La T-0041 está fusionada (PR #73). |
