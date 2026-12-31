@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.05 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.06 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,23 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0045 (un regalo también se puede marcar «Se lo lleva otro día»), en el PR #76, que se fusiona con el «sí» del propietario a ese PR. La T-0035 y la T-0043 están fusionadas (PR #75). Solo en pruebas; producción espera.
+T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77, que se fusiona con el «sí» del propietario a ese PR. La T-0045 está fusionada (PR #76). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0045 (PR #76; solo en pruebas, producción espera): un regalo también se puede marcar «Se lo lleva otro día»
+## 7.0 T-0040 (PR #77; solo en pruebas, producción espera): el pedido de cliente para una tienda entra en su stock
+
+**Encargo (decisión del propietario, 30/12/2026):** un pedido de cliente que se deja en una tienda entra en su stock igual que el reparto: (1) al salir del almacén, de camino; (2) cuando la tienda lo recibe, suma; (3) cuando el cliente lo recoge, la tienda lo vende y resta.
+
+**Lo hecho:**
+1. **Migración `20261231091516_pedido_tienda_stock`:** cambia la regla de la T-0026 («los pedidos de cliente no son stock»). `motor.en_camino_tiendas` ya no los deja fuera, y `motor.recibir_envio_stock` los suma con lo demás al apuntar la reposición o confirmar el envío (mismo movimiento, «reparto» o «envio»). Si la tienda marca que falta el pedido, no entra: la tablet solo deja marcarlo entero.
+2. **La recogida** es una venta normal: no hay nada nuevo.
+3. **Pruebas:** la 71 es nueva (15 comprobaciones, de principio a fin); la 59 y la 62 cambian a propósito (comprobaban que el pedido no contaba).
+4. **Datos:** no se ha movido stock. Los pedidos ya recibidos antes no se vuelven a recibir. Al aplicarla iba uno de camino, a Durango.
+
+---
+
+## 7.0 T-0045 (fusionada en el PR #76; solo en pruebas, producción espera): un regalo también se puede marcar «Se lo lleva otro día»
 
 **Encargo (decisión del propietario, 31/12/2026):** un regalo funciona como una caja vendida: con el nombre del cliente, no resta hasta que se entrega y sale en las entregas pendientes de la tienda.
 
@@ -260,7 +272,7 @@ Todo detrás de los ajustes de siempre. El archivo del ticket no está en el rep
    - recuento conjunto: `contar_cajas_de` (sin segunda vuelta con las dos activas), `motor.fijar_recuento_grupo` (la suma, una vez al día; `recuentos_tienda.grupo_fijado_en`), `terminar_recuento_de`, `recuento_de` (`grupo`), `grupo_recuento_json`;
    - el correo: `correo_tiendas` con `recuento_correo_grupo`;
    - el envío recibido: `confirmar_envio_de` llama a `motor.recibir_envio_stock` (movimiento «envio», `movimientos_stock_tienda.bolsa_tienda_id`);
-   - `en_camino_tiendas` (el envío hasta confirmarlo; sin pedidos de cliente; Gipuzkoa junto) y `datos_hoja_app` (las tiendas por su stock).
+   - `en_camino_tiendas` (el envío hasta confirmarlo; sin pedidos de cliente, que cuentan desde la T-0040; Gipuzkoa junto) y `datos_hoja_app` (las tiendas por su stock).
 2. **Un fallo de la T-0024 · parte B, arreglado aquí:** el envío va al destino GIPUZKOA (no es tienda), así que no contaba como en camino; y los pedidos de cliente contaban como stock en camino.
 3. **Pruebas:** la 59 es nueva (16 comprobaciones); la 54 (Donosti sola) sigue igual. Suite local: 1654 OK; fallan solo la 17 y la 37, por la fecha. Deno: 183 OK (el servidor no cambia).
 4. **Vuelta atrás del servidor (por el reparto real con el ajuste apagado):** las versiones lista_stock v9, catalogo v10, guardar_reparto v16 y guardar_pedido_cliente v6 ya llevan la parte B (commit 6ff09d8); el servidor de antes de la parte B es el de `3f5992b`. Las dos, preparadas desde git.
@@ -1499,3 +1511,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.03 | 30/12/2026 | T-0033 (una venta no se resta dos veces por el recuento), en el PR #74. La T-0041 está fusionada (PR #73). |
 | 2.04 | 31/12/2026 | T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75. La T-0033 está fusionada (PR #74). |
 | 2.05 | 31/12/2026 | T-0045 (un regalo pendiente de entregar), en el PR #76. La T-0035 y la T-0043 están fusionadas (PR #75). |
+| 2.06 | 31/12/2026 | T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77. La T-0045 está fusionada (PR #76). |

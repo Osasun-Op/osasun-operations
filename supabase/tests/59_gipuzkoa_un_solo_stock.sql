@@ -1,7 +1,7 @@
 -- Prueba 59 · Rentería y Donosti, un solo stock (T-0026; decisiones del propietario del 22/12/2026). Con ventas en la
 -- tablet en las dos (miércoles 10/02/2027; cierran a las 20:30): el grupo GIPUZKOA (stock y líneas del recuento de las
 -- dos juntas); el envío a Gipuzkoa va de camino hasta que Rentería lo confirma y lo recibido (con lo que falta) entra
--- en el stock; los pedidos de cliente no son stock; el recuento conjunto sin segunda vuelta (cada una cuenta lo suyo y
+-- en el stock; los pedidos de cliente van de camino como lo demás (T-0040; prueba 71); el recuento conjunto sin segunda vuelta (cada una cuenta lo suyo y
 -- la app fija la suma cuando ha contado la última, con lo vendido entre medias); el correo con Gipuzkoa junto; las
 -- cajas de las tiendas en los datos del servidor, GIPUZKOA; con una sola con ventas en la tablet, como hasta ahora;
 -- permisos. Cuentas, nombres y productos inventados (@osasun.invalid, «Prueba59 …»). Transacción deshecha al final.
@@ -118,9 +118,9 @@ begin
   returning id into v_bolsa;
   insert into _v values ('bolsa', v_bolsa);
 
-  perform pg_temp.comprobar('De camino a GIPUZKOA desde que se prepara: las 3 Amnesia; el pedido de cliente no es stock',
+  perform pg_temp.comprobar('De camino a GIPUZKOA desde que se prepara: las 3 Amnesia y la Kush del pedido de cliente (T-0040)',
     pg_temp.camino('Prueba59 Amnesia', motor.en_local('2027-02-09', '17:59')) = 0
-    and pg_temp.camino('Prueba59 Amnesia', pg_temp.a('10:00')) = 3 and pg_temp.camino('Prueba59 Kush', pg_temp.a('10:00')) = 0
+    and pg_temp.camino('Prueba59 Amnesia', pg_temp.a('10:00')) = 3 and pg_temp.camino('Prueba59 Kush', pg_temp.a('10:00')) = 1
     and pg_temp.camino('Prueba59 Amnesia', motor.en_local('2027-02-16', '18:01')) = 0);
 end;
 $$;

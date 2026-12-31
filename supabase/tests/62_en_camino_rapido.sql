@@ -12,17 +12,16 @@ returns void language sql as $$
   insert into _r (prueba, ok, detalle) values (p_prueba, coalesce(p_ok, false), case when p_ok then null else p_detalle end)
 $$;
 
--- La función de antes, tal cual (20261223100012_stock_tiendas_entradas_salidas).
+-- La función de antes (20261223100012_stock_tiendas_entradas_salidas), con los pedidos de cliente (T-0040).
 create function pg_temp.antes(p_ahora timestamptz)
 returns table (centro_id uuid, producto_id uuid, formato_id uuid, cajas integer)
 language sql stable set search_path = '' as $$
   -- T-0026: por stock (Gipuzkoa, una sola); el envío, hasta que la tienda lo confirma; la bolsa del reparto a una tienda
   -- con ventas en la tablet, hasta que apunta la reposición (o recuenta esa línea), 7 días como mucho (lo recibido pasa
-  -- a su stock); a las demás, como hasta ahora; sin los pedidos de cliente.
+  -- a su stock); a las demás, como hasta ahora.
   select motor.unidad_stock(e.destino_id), x.producto_id, x.formato_id, sum(e.cantidad_hecha)::int
     from public.tareas t
     join public.tarea_elementos e on e.tarea_id = t.id and e.tipo = 'caja_bolsa' and e.cantidad_hecha > 0
-                                 and coalesce(e.lote, '') not like 'pedido:%'
     join public.centros_trabajo c on c.id = e.destino_id and c.tipo in ('tienda', 'destino')
     cross join lateral motor.producto_hoja(e.producto, e.formato) x
     left join lateral (
@@ -138,8 +137,8 @@ begin
   perform pg_temp.recuento('BASAURI', 'Prueba62 Kush', pg_temp.a('2027-02-11', '20:00'));
   perform pg_temp.caja(v_envio, 'GIPUZKOA', 'Prueba62 Amnesia', 7);
 
-  perform pg_temp.comprobar('Basauri (ventas en la tablet): 2 + 1 de hoy; ni la de hace 10 días, ni el pedido de cliente',
-    pg_temp.camino('BASAURI', 'Prueba62 Amnesia', pg_temp.a('2027-02-11', '21:00')) = 3);
+  perform pg_temp.comprobar('Basauri (ventas en la tablet): 2 + 1 de hoy y 5 del pedido de cliente (T-0040); no la de hace 10 días',
+    pg_temp.camino('BASAURI', 'Prueba62 Amnesia', pg_temp.a('2027-02-11', '21:00')) = 8);
   perform pg_temp.comprobar('Basauri recuenta el Kush a las 20:00: deja de ir de camino',
     pg_temp.camino('BASAURI', 'Prueba62 Kush', pg_temp.a('2027-02-11', '19:59')) = 2
     and pg_temp.camino('BASAURI', 'Prueba62 Kush', pg_temp.a('2027-02-11', '20:00')) = 0);
@@ -169,7 +168,7 @@ declare v_t uuid := pg_temp.salida('bolsas', pg_temp.a('2027-02-10', '10:30')); 
 begin
   perform pg_temp.caja(v_t, 'BASAURI', 'Prueba62 Amnesia', 1, 'reparto-' || g) from generate_series(1, 5000) g;
   v_ini := clock_timestamp();
-  perform pg_temp.comprobar('5.000 cajas más: se suman todas', pg_temp.camino('BASAURI', 'Prueba62 Amnesia', pg_temp.a('2027-02-11', '21:00')) = 5003);
+  perform pg_temp.comprobar('5.000 cajas más: se suman todas', pg_temp.camino('BASAURI', 'Prueba62 Amnesia', pg_temp.a('2027-02-11', '21:00')) = 5008);
   v_ms := round(extract(epoch from clock_timestamp() - v_ini) * 1000);
   perform pg_temp.comprobar('… en menos de 2 segundos', v_ms < 2000, v_ms || ' ms');
 end; $$;
