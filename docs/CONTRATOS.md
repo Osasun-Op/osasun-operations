@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.52 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.53 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.53 (T-0045) — para Lovable (agente de pantallas de tienda).** 🧪 = solo en pruebas. Un regalo también se puede marcar «Se lo lleva otro día», como una caja (decisión del propietario, 31/12/2026).
+> 1. **«Nueva venta»:** enseñar **«Se lo lleva otro día»** también en el regalo. Al marcarlo, la línea va con **`pendiente: true`**: `{ tipo: "regalo", producto_id, formato_id, cantidad, pendiente: true }`, en `precio_venta`, en `vender` y en la venta correcta de `pedir_anulacion`. Vale para toda la `cantidad`. Pide el nombre del **`cliente`**, igual que con una caja (`hay_pendientes: true`). Sin marcar, como hasta ahora.
+> 2. **«Pendientes de entregar»: nada.** El regalo llega en la misma lista, con el `texto` «Regalo: 1 × Lemon (CBDX 2g)», y se entrega con `entregar_pendiente`.
+> 3. Ya no existe el error «Un regalo no queda pendiente: dalo o no lo apuntes.».
 
 > **Cambios en 1.52 (T-0035 y T-0043) — para Lovable (agente de pantallas de tienda).** 🧪 = solo en pruebas. Cajas apartadas y atascados: el stock de la tienda se resta una sola vez y nunca queda en negativo (decisión del propietario, 30 y 31/12/2026).
 > 1. **Recuento (§9.28): funciona sin tocar nada.** El `texto` de cada línea ya trae lo apartado: «Lemoncello 4 gr (+1 apartada para Rentería)». Además, cada línea trae **`apartadas`** (número, 0 si no hay) y **`apartadas_texto`** («+1 apartada para Rentería» o `null`). Conviene un texto encima de la lista: «Cuenta solo lo que hay en la estantería. Las apartadas las suma la app.», cuando alguna línea traiga `apartadas` > 0.
@@ -1696,11 +1701,11 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 ```
 { tipo: "caja",   producto_id, formato_id, cantidad, pendiente? }
 { tipo: "pack",   pack_id, cajas: [ { producto_id, formato_id, pendiente? } ] }    // una entrada por caja del pack
-{ tipo: "regalo", producto_id, formato_id, cantidad }
+{ tipo: "regalo", producto_id, formato_id, cantidad, pendiente? }
 ```
 - `cantidad`: de 1 a 20 (si no, `CANTIDAD_FUERA_DE_RANGO`). En un pack, tantas `cajas` como lleva (un pack con «High tech 4g × 2» lleva dos entradas de 4g; pueden ser la misma variedad o distintas).
 - **Caja fija** (T-0022 · Tarea 51 🧪): va con su producto, en cualquier orden entre las del pack; con otra variedad, `DATOS_NO_VALIDOS` «En el pack «X» va «Forte»: esa caja no se cambia por otra variedad.» (con `linea`). Puede quedar pendiente.
-- **`pendiente: true`** (una caja suelta o una caja de un pack): el cliente la paga hoy pero se la lleva otro día. En una caja suelta, vale para toda la `cantidad`. Con alguna pendiente hace falta **`cliente`** (su nombre, 60 letras como mucho). Un regalo no queda pendiente.
+- **`pendiente: true`** (una caja suelta, una caja de un pack o, desde la T-0045 🧪, un regalo): el cliente la paga hoy (el regalo, 0 €) pero se la lleva otro día. En una caja suelta y en un regalo, vale para toda la `cantidad`. Con alguna pendiente hace falta **`cliente`** (su nombre, 60 letras como mucho).
 - Se puede vender **solo regalos** (total 0): sigue haciendo falta la forma de pago (efectivo o tarjeta).
 
 **Precio de complemento** (regla del propietario): son «de complemento» las cajas sueltas cuyo formato (o producto) tiene precio de complemento (hoy, CBDX 2g: 13 €, complemento 10 €).
@@ -1753,7 +1758,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - Errores: `ESTADO_NO_VALIDO` («Esta venta es de hoy: anúlala desde «Mis ventas».», «Ya se ha pedido anular esta venta: la decide Administración.», ya anulada), `MOTIVO_OBLIGATORIO`, `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `SIN_PERSONA`.
 
 **`pendientes_entregar()`** (tablet, «Pendientes de entregar») → `{ pendientes: [ { pendiente_id, venta_id, fecha, hora, cliente, texto, cantidad, producto_id, formato_id, variedades: [ { producto_id, nombre } ], fija } ] }`
-- Las cajas pendientes de la tienda (de cualquier día), la más antigua primero. `variedades`: la pedida primero y las demás de su categoría a la venta en ese formato.
+- Las cajas y los regalos (T-0045 🧪) pendientes de la tienda (de cualquier día), la más antigua primero. `variedades`: la pedida primero y las demás de su categoría a la venta en ese formato.
 - **`fija: true`** (T-0022 · Tarea 51 🧪): es la caja fija de un pack; `variedades` trae solo su producto y **se entrega solo con ese** (decisión del propietario, 15/12/2026).
 
 **`entregar_pendiente(pendiente_id, producto_id)`** (tablet, botón «Entregada») → `pendientes_entregar()`

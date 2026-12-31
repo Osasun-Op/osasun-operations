@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.04 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.05 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,22 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75, que se fusiona con el «sí» del propietario a ese PR. La T-0033 está fusionada (PR #74). Solo en pruebas; producción espera.
+T-0045 (un regalo también se puede marcar «Se lo lleva otro día»), en el PR #76, que se fusiona con el «sí» del propietario a ese PR. La T-0035 y la T-0043 están fusionadas (PR #75). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0035 y T-0043 (PR #75; solo en pruebas, producción espera): cajas apartadas y atascados
+## 7.0 T-0045 (PR #76; solo en pruebas, producción espera): un regalo también se puede marcar «Se lo lleva otro día»
+
+**Encargo (decisión del propietario, 31/12/2026):** un regalo funciona como una caja vendida: con el nombre del cliente, no resta hasta que se entrega y sale en las entregas pendientes de la tienda.
+
+**Lo hecho:**
+1. **Migración `20261231085759_regalo_pendiente`:** `motor.calcular_venta` ya no rechaza `pendiente` en un regalo. Es lo único que lo impedía: guardar, la lista de pendientes, la entrega, la anulación y el consumo semanal ya trataban igual una caja y un regalo.
+2. **Pruebas:** la 70 es nueva (15 comprobaciones); en la 53 se quita el caso que comprobaba el rechazo (19 casos de error en vez de 20).
+3. **La tablet** (el botón en el regalo) va aparte: agente de pantallas de tienda, CONTRATOS 1.53.
+
+---
+
+## 7.0 T-0035 y T-0043 (fusionada en el PR #75; solo en pruebas, producción espera): cajas apartadas y atascados
 
 **Encargo (decisión del propietario, 30 y 31/12/2026):** (1) apartar no mueve el stock; (2) el recuento no resta la apartada: se cuenta la estantería, la app suma las apartadas y la tablet lo enseña; (3) al recogerla resta de la tienda; al almacén, suma; a otra tienda, de camino hasta que la recibe; (4) si la tienda no la tenía en la app, queda en 0, con corrección de recuento y aviso a Administración, y el almacén la suma igual; (5) las apartadas que ya hay quedan bien.
 
@@ -1487,3 +1498,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #73. La urgencia del 30/12 está fusionada (PR #72). |
 | 2.03 | 30/12/2026 | T-0033 (una venta no se resta dos veces por el recuento), en el PR #74. La T-0041 está fusionada (PR #73). |
 | 2.04 | 31/12/2026 | T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75. La T-0033 está fusionada (PR #74). |
+| 2.05 | 31/12/2026 | T-0045 (un regalo pendiente de entregar), en el PR #76. La T-0035 y la T-0043 están fusionadas (PR #75). |
