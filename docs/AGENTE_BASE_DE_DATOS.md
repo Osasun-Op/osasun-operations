@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.03 · **Fecha:** 30/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.04 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,25 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0033 (una venta no se resta dos veces por el recuento), en el PR #74, que se fusiona con el «sí» del propietario a ese PR. La T-0041 está fusionada (PR #73). Solo en pruebas; producción espera.
+T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75, que se fusiona con el «sí» del propietario a ese PR. La T-0033 está fusionada (PR #74). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0033 (PR #74; solo en pruebas, producción espera): una venta no se resta dos veces por el recuento
+## 7.0 T-0035 y T-0043 (PR #75; solo en pruebas, producción espera): cajas apartadas y atascados
+
+**Encargo (decisión del propietario, 30 y 31/12/2026):** (1) apartar no mueve el stock; (2) el recuento no resta la apartada: se cuenta la estantería, la app suma las apartadas y la tablet lo enseña; (3) al recogerla resta de la tienda; al almacén, suma; a otra tienda, de camino hasta que la recibe; (4) si la tienda no la tenía en la app, queda en 0, con corrección de recuento y aviso a Administración, y el almacén la suma igual; (5) las apartadas que ya hay quedan bien.
+
+**Lo hecho:**
+1. **Migración `20261231084626_apartadas_y_atascados`:** apartada = atascado `por_recoger`. `motor.apartadas_tienda` las da por línea y el recuento (`contar_cajas_de`, `fijar_recuento_grupo`) las suma; quedan en `recuento_tienda_lineas.apartadas`. `motor.atascado_stock` solo resta en el origen y nunca deja negativo. `motor.atascado_recibido` suma en la tienda que lo pidió (`atascados.recibido_en`).
+2. **Cuándo «recibe» una tienda del reparto:** no había ningún paso para eso (la caja la lleva el operario en mano, fuera de la bolsa). Se da por recibida con «Ha llegado» (`recibir_atascado`, nueva) o, sin pulsar nada, en el recuento, si se cuentan más de las que dice la app.
+3. **Las que van por envío** (Rentería, Donosti y Durango): El operario las lleva al almacén, así que cuentan en el almacén hasta que sale el envío y, desde ahí, de camino. Antes, entre la salida y la confirmación no contaban en ningún sitio. No se cuentan a la vez en los dos.
+4. **El aviso** es una incidencia de la tienda, `recogida_sin_stock`: sale en `incidencias_tiendas()` y en la marca roja. La tienda no la ve.
+5. **Pruebas:** la 69 es nueva (30 comprobaciones) y la 60 cambia a propósito (comprobaba que sumaba al instante). Con datos reales de pruebas, sin guardar nada: Algorta y Portugalete.
+6. **Datos:** al aplicarla no había ninguna caja apartada. Lo entregado antes queda como recibido, sin mover stock.
+
+---
+
+## 7.0 T-0033 (fusionada en el PR #74; solo en pruebas, producción espera): una venta no se resta dos veces por el recuento
 
 **Encargo (decisión del propietario, 30/12/2026):** (1) una anulación siempre devuelve las cajas al stock de la tienda, también después del recuento; (2) una venta apuntada después del recuento, de un producto que en ese recuento salió con cajas de menos, primero cubre esa diferencia y solo resta lo que pase; si no faltaba nada, resta normal. Solo el recuento del mismo día de esa tienda, y una caja que falta la cubre una sola venta. La reposición apuntada después no cambia.
 
@@ -1472,3 +1486,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.01 | 30/12/2026 | Urgencia del 30/12/2026 (los movimientos del stock del almacén, rápidos; servidor de pruebas a Small), en el PR #72. |
 | 2.02 | 30/12/2026 | T-0041 (`estado_actual` sin `almacen_ahora`), en el PR #73. La urgencia del 30/12 está fusionada (PR #72). |
 | 2.03 | 30/12/2026 | T-0033 (una venta no se resta dos veces por el recuento), en el PR #74. La T-0041 está fusionada (PR #73). |
+| 2.04 | 31/12/2026 | T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75. La T-0033 está fusionada (PR #74). |

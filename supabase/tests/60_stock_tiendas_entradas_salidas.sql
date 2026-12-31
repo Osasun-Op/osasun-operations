@@ -225,10 +225,15 @@ begin
   returning id into v_don;
 
   perform motor.atascado_entregado((select recogida_id from public.atascados where id = v_bil), pg_temp.op(), pg_temp.a('13:00'));
-  perform pg_temp.comprobar('A otra tienda del reparto: resta en Basauri (2 → 1) y suma en Bilbao (1 → 2) al entregarlo',
-    pg_temp.stock('BASAURI', 'Prueba60 Amnesia') = 1 and pg_temp.stock('BILBAO', 'Prueba60 Amnesia') = 2
-    and pg_temp.almacen(v_bil) = '');
+  -- T-0043: va de camino hasta que Bilbao la recibe (antes sumaba al recogerla).
+  perform pg_temp.comprobar('A otra tienda del reparto: resta en Basauri (2 → 1) y va de camino a Bilbao',
+    pg_temp.stock('BASAURI', 'Prueba60 Amnesia') = 1 and pg_temp.stock('BILBAO', 'Prueba60 Amnesia') = 1
+    and pg_temp.camino('BILBAO', 'Prueba60 Amnesia', pg_temp.a('13:00')) = 1 and pg_temp.almacen(v_bil) = '');
+  perform motor.atascado_recibido(v_bil, null, null, pg_temp.a('13:03'));
+  perform pg_temp.comprobar('Bilbao la recibe: suma en su stock (1 → 2)',
+    pg_temp.stock('BILBAO', 'Prueba60 Amnesia') = 2 and pg_temp.camino('BILBAO', 'Prueba60 Amnesia', pg_temp.a('13:03')) = 0);
   perform motor.atascado_stock(v_bil, pg_temp.a('13:05'));
+  perform motor.atascado_recibido(v_bil, null, null, pg_temp.a('13:05'));
   perform pg_temp.comprobar('Otra vez: no se mueve dos veces',
     pg_temp.stock('BASAURI', 'Prueba60 Amnesia') = 1 and pg_temp.stock('BILBAO', 'Prueba60 Amnesia') = 2);
 
