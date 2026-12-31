@@ -36,7 +36,7 @@ export interface ElementoProduccion {
   formato: string;
   pedido: number;
   en_almacen: number;          // disponible para este cálculo (ya descontado lo apartado)
-  apartado_reparto: number;    // solo envío antes del recuento: cajas del reparto de hoy
+  apartado_reparto: number;    // envío y reposición extra con el stock de la app: lo comprometido
   faltan: number;
   aviso: string | null;
   orden: number;
@@ -99,14 +99,18 @@ function conError(l: Linea, codigo: string): Linea {
   return l;
 }
 
+/** `extra` (T-0039): la reposición extra a una tienda, sin línea SALE, como el envío. */
+export type TipoReparto = "reparto" | "envio" | "extra";
+
 export interface OpcionesR1 {
-  tipo: "reparto" | "envio";
+  tipo: TipoReparto;
   hoy: { dia: number; mes: number };
   sale?: "operario" | "administracion" | null;   // desplegable «¿Quién sale?»: manda sobre la línea SALE: (v1.20)
   confirmarFecha?: boolean;
   /**
-   * Solo envío pegado antes del recuento de la mañana (ESTADO_DEL_SISTEMA.md v1.11):
-   * cajas pedidas en el reparto aceptado hoy, que se apartan antes de calcular.
+   * Solo en el envío y en la reposición extra, con el stock de la app (T-0039): las cajas
+   * comprometidas que aún no han salido del almacén, que se apartan antes de calcular.
+   * En negativo, las que vuelven (un envío ya preparado que se corrige).
    */
   apartadoReparto?: { producto: string; formato: string; pedido: number }[];
   /** Un reparto sin productos vale si lleva pedidos de cliente para recoger en tienda (Tarea 14). */
@@ -144,7 +148,7 @@ export function analizarReparto(
 
     if (t === "") {
       l.clase = "vacia";
-    } else if ((m = /^(?:REPARTO|ENV[IÍ]O)\s+(\d{1,2})\/(\d{1,2})$/i.exec(t))) {
+    } else if ((m = /^(?:REPARTO|ENV[IÍ]O|REPOSICI[OÓ]N EXTRA)\s+(\d{1,2})\/(\d{1,2})$/i.exec(t))) {
       l.clase = "cabecera";
       fecha = { dia: Number(m[1]), mes: Number(m[2]) };
     } else if ((m = /^SALE\s*:(.*)$/i.exec(t))) {
@@ -200,12 +204,12 @@ export function analizarReparto(
   }
   if (productos === 0 && !op.permitirVacio) errores.push(conError({ num: 0, texto: "", clase: "vacia" }, "REPARTO_VACIO"));
 
-  const saleTexto = op.tipo === "envio" ? null : sales.size === 1 ? [...sales][0] : sales.size > 1 ? "contradictoria" : null;
-  const sale = op.tipo === "envio" ? null : (op.sale ?? (sales.size === 1 ? [...sales][0] : null));
+  const saleTexto = op.tipo !== "reparto" ? null : sales.size === 1 ? [...sales][0] : sales.size > 1 ? "contradictoria" : null;
+  const sale = op.tipo !== "reparto" ? null : (op.sale ?? (sales.size === 1 ? [...sales][0] : null));
   const f = fecha as { dia: number; mes: number } | null;
 
   const apartados = new Map<string, number>();
-  if (op.tipo === "envio") {
+  if (op.tipo !== "reparto") {
     for (const a of op.apartadoReparto ?? []) {
       const k = norm(a.producto + a.formato);
       apartados.set(k, (apartados.get(k) ?? 0) + a.pedido);

@@ -38,6 +38,7 @@ function falso(o: { ctx?: Record<string, unknown>; previo?: unknown; lectura?: R
         servidor_reparto_por_id_cliente: o.previo ?? null,
         servidor_guardar_lectura: "lectura-1",
         servidor_guardar_reparto: o.guardado ?? { reparto_id: "reparto-1", estado: "aceptado", tarea_activa: null },
+        servidor_guardar_reposicion_extra: o.guardado ?? { reparto_id: "extra-1", estado: "aceptado", tarea_activa: null },
         servidor_reparto_anotar_id_cliente: null,
         servidor_asignar_pedidos: { pedidos: [{ id: "pedido-1", estado: "por_preparar" }] },
         servidor_guardar_peticiones: { peticiones: args.p_peticiones },
@@ -457,4 +458,101 @@ Deno.test("Tarea 30c · catalogo: las tiendas para «Pedido de cliente», tambi�
   const antes = await catalogoDe(falso().d, "p") as { tiendas: Record<string, { codigo: string; va_en: string }[]> };
   assertEquals(antes.tiendas.pedido.map((t) => `${t.codigo}:${t.va_en}`),
                ["BILBAO:reparto", "ALGORTA:reparto", "BARAKALDO:reparto", "BASAURI:reparto", "PORTU:reparto"]);
+});
+
+// T-0039 · Reposición extra, y el máximo que se puede llevar en ella y en los envíos (con el stock de la app).
+const deApp = (granel: string, cajas: Record<string, string>, otros: Partial<DatosHoja["productos"][number]>[] = []): ResultadoLectura => ({
+  ok: true, datos: { ...HOJA_28_10, conteo: [], variedades: { INVERNADERO: [], INDOOR: [] }, origen: "app",
+    productos: [{ nombre: "Kush", granel, formatos: Object.entries(cajas).map(([formato, almacen]) => ({ formato, almacen, tiendas: {} })),
+                  conTiendas: false, orden: 1 }, ...otros.map((o, i) => ({ nombre: "", granel: "", formatos: [], conTiendas: false, orden: i + 2, ...o }))] } as DatosHoja,
+});
+const pide = (tipo: string, lineas: [string, string, number][], producto = "Kush") =>
+  ({ id_cliente: ID, tipo, lineas: lineas.map(([destino_id, formato, cantidad]) => ({ destino_id, producto, formato, cantidad })) });
+type Fuera = { error: { codigo: string; referencias: { destino_id: string; formato: string; pedido: number; hay: number; mensaje: string }[] } };
+const maximos = (r: unknown) => (r as Fuera).error.referencias.map((x) => [x.destino_id, x.formato, x.pedido, x.hay]);
+const kush = (formato: string, cantidad: number) => [{ producto: "Kush", formato, cantidad }];
+
+Deno.test("T-0039 · extra: 10 de 4 gr con 3 hechas y 12 g de granel → 6: 3 hechas y 3 por hacer; no se guarda", async () => {
+  const f = falso({ lectura: deApp("12", { "4 gr": "3" }) });
+  const r = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "4 gr", 10]])) as unknown as Fuera;
+  assertEquals([r.error.codigo, ...maximos(r)], ["SIN_GRANEL", ["barakaldo", "4 gr", 10, 6]]);
+  assertEquals(r.error.referencias[0].mensaje, "Kush 4 gr: pides 10 y puedes llevar 6: 3 hechas y 3 por hacer.");
+  assertEquals(f.args("servidor_guardar_reposicion_extra"), undefined);
+});
+
+Deno.test("T-0039 · extra: con lo que se puede, se guarda aparte del reparto: lo que falta y la bolsa de esa tienda", async () => {
+  const f = falso({ lectura: deApp("12", { "4 gr": "3" }) });
+  const r = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "4 gr", 6]])) as Record<string, unknown>;
+  const g = f.args("servidor_guardar_reposicion_extra")!;
+  assertEquals([r.error, r.reparto_id, f.args("servidor_guardar_reparto")], [undefined, "extra-1", undefined]);
+  assertEquals((g.p_produccion as { pedido: number; en_almacen: number; faltan: number }[]).map((x) => [x.pedido, x.en_almacen, x.faltan]), [[6, 3, 3]]);
+  assertEquals((g.p_bolsas as { destino_id: string; items: unknown[] }[]).map((b) => [b.destino_id, b.items.length]), [["barakaldo", 1]]);
+  assertEquals([g.p_id_cliente, g.p_texto], [ID, "REPOSICIÓN EXTRA 28/10\n\nBARAKALDO\n6x Kush 4 gr"]);
+  assertEquals(f.args("servidor_guardar_lectura")!.p_motivo, "reparto");
+});
+
+Deno.test("T-0039 · extra: solo a las tiendas del reparto, y a una sola", async () => {
+  const f = falso({ lectura: deApp("100", { "4 gr": "30" }) });
+  const lejos = await guardarRepartoDe(f.d, "p", pide("extra", [["gipuzkoa", "4 gr", 1]])) as unknown as Fuera;
+  const dos = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "4 gr", 1], ["bilbao", "4 gr", 1]])) as unknown as Fuera;
+  assertEquals([lejos.error.codigo, dos.error.codigo, f.args("servidor_guardar_reposicion_extra")], ["DATOS_NO_VALIDOS", "DATOS_NO_VALIDOS", undefined]);
+});
+
+Deno.test("T-0039 · el mismo granel para dos formatos se cuenta una sola vez", async () => {
+  // 20 g: cada formato por separado cabría (5 de 4 gr o 2 de 10 gr), los dos a la vez no.
+  const f = falso({ lectura: deApp("20", { "4 gr": "0", "10 gr": "0" }) });
+  const r = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "4 gr", 5], ["barakaldo", "10 gr", 2]])) as unknown as Fuera;
+  const [a, b] = ["4 gr", "10 gr"].map((x) => r.error.referencias.find((y) => y.formato === x)?.hay);
+  assertEquals([a, b], [2, 1]);
+  const bien = falso({ lectura: deApp("20", { "4 gr": "0", "10 gr": "0" }) });
+  const r2 = await guardarRepartoDe(bien.d, "p", pide("extra", [["barakaldo", "4 gr", 2], ["barakaldo", "10 gr", 1]])) as Record<string, unknown>;
+  assertEquals(r2.error, undefined);
+});
+
+Deno.test("T-0039 · lo comprometido no cuenta: ni las cajas ni el granel que gastará", async () => {
+  // 5 hechas y 40 g. El reparto lleva 7 de 4 gr: se lleva las 5 y 8 g. Quedan 32 g: 8 cajas.
+  const ctx = { ...CTX, comprometido: { ...CTX.comprometido, reparto: kush("4 gr", 7) } };
+  const f = falso({ lectura: deApp("40", { "4 gr": "5" }), ctx });
+  const r = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "4 gr", 9]])) as unknown as Fuera;
+  assertEquals(maximos(r), [["barakaldo", "4 gr", 9, 8]]);
+  assertEquals(r.error.referencias[0].mensaje,
+               "Kush 4 gr: pides 9 y puedes llevar 8: 8 por hacer (en el almacén hay 5 más, para lo que ya está pedido).");
+  const ok = falso({ lectura: deApp("40", { "4 gr": "5" }), ctx });
+  await guardarRepartoDe(ok.d, "p", pide("extra", [["barakaldo", "4 gr", 8]]));
+  assertEquals((ok.args("servidor_guardar_reposicion_extra")!.p_produccion as { faltan: number }[])[0].faltan, 8);
+});
+
+Deno.test("T-0039 · lo que se vende por unidad no se hace: como mucho, las que hay", async () => {
+  const f = falso({ lectura: deApp("0", {}, [{ nombre: "Trankinat", formatos: [{ formato: "unidad", almacen: "2", tiendas: {} }] }]) });
+  const r = await guardarRepartoDe(f.d, "p", pide("extra", [["barakaldo", "unidad", 5]], "Trankinat")) as unknown as Fuera;
+  assertEquals([...maximos(r), r.error.referencias[0].mensaje],
+               [["barakaldo", "unidad", 5, 2], "Trankinat unidad: pides 5 y puedes llevar 2: 2 hechas."]);
+});
+
+Deno.test("T-0039 · envío con poco granel: dice el máximo y no deja pedir más; los primeros destinos se llevan las cajas", async () => {
+  const f = falso({ lectura: deApp("12", { "4 gr": "3" }) });
+  const r = await guardarRepartoDe(f.d, "p", pide("envio", [["gipuzkoa", "4 gr", 4], ["durango", "4 gr", 4]])) as unknown as Fuera;
+  assertEquals([...maximos(r), f.args("servidor_guardar_reparto")], [["durango", "4 gr", 4, 2], undefined]);
+  const nada = falso({ lectura: deApp("3", { "4 gr": "0" }) });
+  const r0 = await guardarRepartoDe(nada.d, "p", pide("envio", [["gipuzkoa", "4 gr", 5]])) as unknown as Fuera;
+  assertEquals(r0.error.referencias[0].mensaje, "Kush 4 gr: pides 5 y ahora no puedes llevar ninguna: no hay cajas ni granel para hacerlas.");
+});
+
+Deno.test("T-0039 · corregir un envío: el suyo de antes no le quita cajas, preparado o sin preparar", async () => {
+  const antes = { envio: { resultado: { produccion: [{ producto: "Kush", formato: "4 gr", pedido: 6 }] } } };
+  const sin = falso({ lectura: deApp("0", { "4 gr": "6" }), ctx: { ...CTX, repartos: antes, comprometido: { ...CTX.comprometido, envio: kush("4 gr", 6) } } });
+  const con = falso({ lectura: deApp("0", { "4 gr": "0" }), ctx: { ...CTX, repartos: antes } });
+  for (const f of [sin, con]) {
+    const r = await guardarRepartoDe(f.d, "p", pide("envio", [["gipuzkoa", "4 gr", 6]])) as Record<string, unknown>;
+    assertEquals([r.error, (f.args("servidor_guardar_reparto")!.p_produccion as { faltan: number }[])[0].faltan], [undefined, 0]);
+  }
+  const otra = falso({ lectura: deApp("0", { "4 gr": "6" }), ctx: { ...CTX, repartos: antes, comprometido: { ...CTX.comprometido, envio: kush("4 gr", 6) } } });
+  assertEquals(maximos(await guardarRepartoDe(otra.d, "p", pide("extra", [["barakaldo", "4 gr", 1]]))), [["barakaldo", "4 gr", 1, 0]]);
+});
+
+Deno.test("T-0039 · el reparto de la mañana no cambia: con poco granel se guarda igual y sin apartar nada", async () => {
+  const f = falso({ lectura: deApp("12", { "4 gr": "3" }), ctx: { ...CTX, comprometido: { ...CTX.comprometido, envio: kush("4 gr", 3) } } });
+  const r = await guardarRepartoDe(f.d, "p", cuerpo({ lineas: pide("reparto", [["barakaldo", "4 gr", 10]]).lineas }));
+  const p = (f.args("servidor_guardar_reparto")!.p_produccion as { en_almacen: number; faltan: number; sin_granel?: boolean }[])[0];
+  assertEquals([r.error, p.en_almacen, p.faltan, p.sin_granel], [undefined, 3, 7, undefined]);
 });

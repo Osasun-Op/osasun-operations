@@ -1,13 +1,14 @@
--- T-0039 — Entrega extra a una tienda el mismo día (decisión del propietario, 30/12/2026). El mismo camino que el reparto:
--- se prepara en el almacén, va de camino y la tienda la recibe y la suma a su stock. Puede haber varias el mismo día.
---   · Es un reparto de tipo «extra», con su tarea de bolsas para el operario (clave «entrega_extra:…», urgente). Al terminarla,
---     las cajas metidas salen del almacén y van de camino hasta que la tienda las confirma (7 días como mucho).
---   · La tienda la recibe en «Envíos», con lo de siempre: confirmar_envio («Todo bien» o «Falta o sobra algo»).
---   · Nuevas: opciones_entrega_extra() y crear_entrega_extra(id_cliente, tienda_id, lineas), del operario y de Administración.
+-- T-0039 — Reposición extra a una tienda el mismo día (decisión del propietario, 30 y 31/12/2026). Funciona como el reparto,
+-- pero se activa con su botón cuando hace falta, para una tienda de las del reparto. Puede haber varias el mismo día.
+--   · La prepara guardar_reparto con tipo «extra»: dice el máximo que se puede llevar (cajas hechas + las que salen del
+--     granel, sin lo comprometido) y no deja pedir más. La guarda servidor_guardar_reposicion_extra (nueva).
+--   · Es un reparto de tipo «extra» con una tarea urgente del operario (clave «reposicion_extra:…»): hace las cajas que
+--     faltan y prepara la bolsa. Al terminarla, lo metido sale del almacén y va de camino.
+--   · En la tienda sale la tarea «Reposición extra», que se apunta como la reposición de siempre (apuntar_reposicion).
 --   · bolsas_tienda.extra: la bolsa del reparto (o el envío) sigue siendo una por tienda y día; las extra, aparte.
--- Deshacer: volver a crear las funciones que cambian como están en las migraciones anteriores (en_camino_tiendas y
--- recibir_envio_stock, en 20261231091516_pedido_tienda_stock), borrar las cuatro nuevas y, si no hay ninguna entrega extra,
--- volver a poner repartos_tipo_check, repartos_uno_aceptado y bolsas_tienda_centro_id_fecha_key y quitar la columna extra.
+-- Deshacer: volver a crear las funciones que cambian como están en las migraciones anteriores (bolsa_tienda_json, con dos
+-- parámetros), borrar servidor_guardar_reposicion_extra y motor.preparar_reposiciones_extra y, si no hay ninguna reposición
+-- extra, volver a poner repartos_tipo_check, repartos_uno_aceptado y bolsas_tienda_centro_id_fecha_key y quitar la columna.
 
 alter table public.repartos drop constraint repartos_tipo_check;
 alter table public.repartos add constraint repartos_tipo_check check (tipo in ('reparto', 'envio', 'extra'));
@@ -19,6 +20,138 @@ alter table public.bolsas_tienda drop constraint bolsas_tienda_centro_id_fecha_k
 create unique index bolsas_tienda_centro_id_fecha_key on public.bolsas_tienda (centro_id, fecha) where not extra;
 create unique index bolsas_tienda_extra_key on public.bolsas_tienda (reparto_id) where extra;
 
+-- La tienda: por cada reposición extra que el almacén ha terminado (7 días como mucho), su tarea «Reposición extra». Si la
+-- tienda ya ha cerrado, le sale el siguiente día que abre.
+create function motor.preparar_reposiciones_extra(p_persona uuid, p_jornada uuid, p_ahora timestamptz)
+returns void language plpgsql set search_path to '' as $$
+declare
+  j public.jornadas;
+  v_plantilla uuid;
+  v_tarea uuid;
+  x record;
+begin
+  select * into j from public.jornadas where id = p_jornada;
+  if j.id is null or p_ahora >= motor.limite_tienda_en(j.persona_id, j.fecha) then
+    return;
+  end if;
+  for x in
+    select r.id as reparto_id, t.terminada_en as salida
+      from public.repartos r
+      join public.tareas t on t.id = (r.resultado -> 'tareas' ->> 'bolsas')::uuid
+     where r.tipo = 'extra' and r.pegado_en > p_ahora - interval '7 days'
+       and t.estado = 'hecha' and t.terminada_en <= p_ahora
+       and exists (select 1 from public.tarea_elementos e
+                    where e.tarea_id = t.id and e.destino_id = j.centro_id and e.cantidad_hecha > 0)
+       and not exists (select 1 from public.bolsas_tienda b where b.reparto_id = r.id and b.extra)
+     order by t.terminada_en
+  loop
+    perform pg_advisory_xact_lock(hashtextextended('reposicion_extra:' || x.reparto_id, 0));
+    if exists (select 1 from public.bolsas_tienda where reparto_id = x.reparto_id and extra) then
+      continue;
+    end if;
+    v_plantilla := coalesce(v_plantilla, (select id from public.plantillas_tarea
+                                           where centro_id = j.centro_id and codigo = 'reposicion' and activa));
+    v_tarea := case when v_plantilla is not null
+                    then motor.insertar_desde_plantilla(j.id, v_plantilla, 'reposicion_extra:' || x.reparto_id, 'reparto') end;
+    if v_tarea is null then
+      return;
+    end if;
+    update public.tareas
+       set titulo = 'Reposición extra', disponible_desde = p_ahora,
+           porque = 'Viene del almacén, aparte de la bolsa del reparto (preparada a las ' || motor.hora_texto(x.salida) || '). '
+                    || 'Cuando llegue, colócala y comprueba que ha llegado todo lo de la lista.'
+     where id = v_tarea;
+    insert into public.bolsas_tienda (centro_id, fecha, reparto_id, tarea_id, salida_en, extra)
+    values (j.centro_id, j.fecha, x.reparto_id, v_tarea, x.salida, true);
+    perform motor.registrar('reposicion_extra_en_camino', p_persona, j.id, v_tarea,
+                            jsonb_build_object('reparto', x.reparto_id, 'preparada', x.salida));
+  end loop;
+end;
+$$;
+
+-- El servidor: guarda la reposición extra ya calculada (guardar_reparto con tipo «extra»). Siempre es una nueva: no sustituye
+-- a otra. Repetir con el mismo id_cliente no la duplica.
+create function public.servidor_guardar_reposicion_extra(
+  p_persona uuid, p_jornada uuid, p_texto text, p_huella text, p_fecha_texto date, p_lectura uuid, p_lineas jsonb,
+  p_produccion jsonb, p_bolsas jsonb, p_id_cliente uuid, p_ahora timestamptz default now())
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare
+  v_id uuid;
+  v_tarea uuid;
+  v_tienda text := (select nombre from public.centros_trabajo where id = (p_bolsas -> 0 ->> 'destino_id')::uuid);
+  v_operario uuid := (select persona_id from public.jornadas where id = p_jornada);
+  v_es_suya boolean := p_persona = v_operario;
+  v_min_caja integer := coalesce((select (valor #>> '{}')::int from public.configuracion
+                                  where clave = 'duracion_min_por_caja' and centro_id is null), 1);
+  v_min_bolsa integer := coalesce((select (valor #>> '{}')::int from public.configuracion
+                                   where clave = 'duracion_min_por_bolsa' and centro_id is null), 3);
+  v_haz integer := (select coalesce(sum((x ->> 'faltan')::int), 0)::int from jsonb_array_elements(coalesce(p_produccion, '[]')) x);
+  v_cajas integer;
+  v_resultado jsonb;
+begin
+  if p_id_cliente is null or v_tienda is null or jsonb_array_length(p_bolsas) <> 1 then
+    return motor.error('DATOS_NO_VALIDOS', 'Una reposición extra va a una sola tienda.');
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('reposicion_extra:' || p_id_cliente, 0));
+  select r.id, r.resultado into v_id, v_resultado from public.repartos r where r.id_cliente = p_id_cliente;
+  if v_id is not null then
+    return v_resultado || jsonb_build_object('ya_guardado', true,
+      'tarea_activa', case when v_es_suya then motor.tarea_activa_de(p_persona, p_ahora) end);
+  end if;
+  if (motor.turno_abierto(p_jornada)).id is null and motor.turno_a_empezar(p_jornada, p_ahora) is null then
+    return motor.error('TURNOS_CERRADOS', 'El almacén ya ha terminado por hoy: no se puede preparar una reposición extra.');
+  end if;
+
+  insert into public.repartos (jornada_id, tipo, texto_original, huella, fecha_en_texto, estado, lectura_id, pegado_por, pegado_en,
+                               id_cliente)
+  values (p_jornada, 'extra', p_texto, p_huella, p_fecha_texto, 'aceptado', p_lectura, p_persona, p_ahora, p_id_cliente)
+  returning id into v_id;
+  insert into public.reparto_lineas (reparto_id, num_linea, texto, clase, destino_id, cantidad, producto, formato)
+  select v_id, (l ->> 'num')::int, l ->> 'texto', l ->> 'clase', (l ->> 'destino_id')::uuid, (l ->> 'cantidad')::int,
+         l ->> 'producto', l ->> 'formato'
+    from jsonb_array_elements(coalesce(p_lineas, '[]')) l;
+
+  -- Una sola tarea, como el envío: primero las cajas que faltan y luego la bolsa. Urgente: le sale en cuanto termina lo que
+  -- está haciendo. Si no se hace hoy, consta como no hecha (no pasa a mañana).
+  insert into public.tareas (jornada_id, clave, origen, titulo, porque, contenido, obligatoria, urgente, disponible_desde,
+                             no_terminada, orden, creada_por, id_cliente, reparto_id, duracion_min)
+  values (p_jornada, 'reposicion_extra:' || p_id_cliente, case when v_es_suya then 'evento' else 'administracion' end,
+          'Prepara la reposición extra para ' || v_tienda,
+          'Va hoy, aparte de la bolsa del reparto. Marca lo que metes: al terminar, va de camino a la tienda.',
+          'bolsas', true, true, p_ahora, 'nada', 40, p_persona, p_id_cliente, v_id, v_haz * v_min_caja + v_min_bolsa)
+  returning id into v_tarea;
+  insert into public.tarea_elementos (tarea_id, tipo, lote, producto, formato, cantidad, motivo, orden_sugerido, calculo)
+  select v_tarea, 'referencia_produccion', 'extra', x ->> 'producto', coalesce(x ->> 'formato', ''), (x ->> 'faltan')::int,
+         x ->> 'aviso', coalesce((x ->> 'orden')::int, 0), x || jsonb_build_object('lectura_id', p_lectura)
+    from jsonb_array_elements(coalesce(p_produccion, '[]')) x where (x ->> 'faltan')::int > 0;
+  insert into public.tarea_elementos (tarea_id, tipo, lote, producto, formato, destino_id, cantidad, orden_sugerido)
+  select v_tarea, 'caja_bolsa', 'extra', i ->> 'producto', coalesce(i ->> 'formato', ''), (b ->> 'destino_id')::uuid,
+         (i ->> 'cantidad')::int, coalesce((i ->> 'orden')::int, 0)
+    from jsonb_array_elements(p_bolsas) b, jsonb_array_elements(b -> 'items') i;
+  select sum((i ->> 'cantidad')::int) into v_cajas from jsonb_array_elements(p_bolsas -> 0 -> 'items') i;
+
+  v_resultado := jsonb_build_object(
+    'reparto_id', v_id, 'estado', 'aceptado', 'tipo', 'extra', 'sale', null, 'sustituye_a', null,
+    'produccion', coalesce(p_produccion, '[]'),
+    'bolsas', jsonb_build_array(jsonb_build_object('destino_id', p_bolsas -> 0 ->> 'destino_id', 'destino', v_tienda,
+                                                   'cajas', v_cajas, 'cambia', false)),
+    'tareas', jsonb_build_object('produccion', v_tarea, 'bolsas', v_tarea),
+    'datos_leidos_en', (select leido_en from public.lecturas_sheets where id = p_lectura),
+    'texto_whatsapp', p_texto);
+  update public.repartos set resultado = v_resultado where id = v_id;
+  perform motor.registrar('reposicion_extra_creada', p_persona, p_jornada, v_tarea,
+                          jsonb_build_object('reparto', v_id, 'tienda', p_bolsas -> 0 ->> 'destino_id', 'cajas', v_cajas,
+                                             'por_hacer', v_haz, 'a_las', p_ahora));
+  return v_resultado || jsonb_build_object('tarea_activa',
+                                           case when v_es_suya then motor.tarea_activa_de(p_persona, p_ahora) end);
+end;
+$$;
+revoke all on function motor.preparar_reposiciones_extra(uuid, uuid, timestamptz) from public, anon, authenticated;
+revoke all on function public.servidor_guardar_reposicion_extra(uuid, uuid, text, text, date, uuid, jsonb, jsonb, jsonb, uuid, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.servidor_guardar_reposicion_extra(uuid, uuid, text, text, date, uuid, jsonb, jsonb, jsonb, uuid, timestamptz)
+  to service_role;
+
 create or replace function motor.en_camino_tiendas(p_ahora timestamp with time zone)
  RETURNS TABLE(centro_id uuid, producto_id uuid, formato_id uuid, cajas integer)
  LANGUAGE sql
@@ -28,7 +161,7 @@ AS $$
   -- T-0026: por stock (Gipuzkoa, una sola); el envío, hasta que la tienda lo confirma; la bolsa del reparto a una tienda
   -- con ventas en la tablet, hasta que apunta la reposición (o recuenta esa línea), 7 días como mucho (lo recibido pasa
   -- a su stock); a las demás, como hasta ahora. T-0040: también los pedidos de cliente que se dejan en la tienda.
-  -- T-0039: la entrega extra, como el envío: hasta que la tienda la confirma.
+  -- T-0039: la reposición extra, como la bolsa del reparto.
   with de as materialized (
     select c.id, motor.unidad_stock(c.id) as unidad, coalesce(motor.ventas_activas(c.id), false) as ventas,
            exists (select 1 from public.recuentos_tienda r join public.recuento_tienda_lineas l on l.recuento_id = r.id
@@ -42,7 +175,7 @@ AS $$
       from public.tareas t
       join public.tarea_elementos e on e.tarea_id = t.id and e.tipo = 'caja_bolsa' and e.cantidad_hecha > 0
       join de on de.id = e.destino_id
-     where t.estado = 'hecha' and (t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'entrega_extra:%')
+     where t.estado = 'hecha' and (t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'reposicion_extra:%')
        and t.terminada_en <= p_ahora
        and (t.terminada_en > p_ahora - interval '7 days'
             or (t.clave = 'bolsas' and not de.ventas and de.recontada))
@@ -59,7 +192,7 @@ AS $$
            (select min(b.reposicion_en)
               from public.repartos rp join public.bolsas_tienda b on b.reparto_id = rp.id
              where (rp.resultado -> 'tareas' ->> 'bolsas')::uuid = d.tarea_id
-               and coalesce(case when b.extra then b.centro_id end, motor.destino_envio(b.centro_id), b.centro_id) = d.destino_id) as en
+               and coalesce(motor.destino_envio(b.centro_id), b.centro_id) = d.destino_id) as en
       from (select distinct el.tarea_id, el.destino_id from el) d),
   caja as (
   select el.unidad, ho.producto_id, ho.formato_id, el.cajas
@@ -71,7 +204,7 @@ AS $$
         from public.recuento_tienda_lineas l join public.recuentos_tienda r on r.id = l.recuento_id
        where r.centro_id = el.destino_id and l.producto_id = ho.producto_id and l.formato_id = ho.formato_id
          and l.fijada_en <= p_ahora) u on true
-   where case when el.clave <> 'bolsas'
+   where case when el.clave in ('preparar_envio', 'preparar_envio_viernes')
               then (rc.en is null or rc.en > p_ahora) and el.terminada_en > p_ahora - interval '7 days'
               when el.ventas
               then (rc.en is null or rc.en > p_ahora) and (u.en is null or el.terminada_en > u.en)
@@ -124,7 +257,7 @@ AS $$
       from public.tareas t
       join public.tarea_elementos e on e.tarea_id = t.id
      where t.estado = 'hecha' and t.terminada_en > p_desde and e.cantidad_hecha > 0
-       and (((t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'entrega_extra:%') and e.tipo = 'caja_bolsa')
+       and (((t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'reposicion_extra:%') and e.tipo = 'caja_bolsa')
             or (t.clave like 'pedido_nacex%' and e.tipo = 'referencia_produccion'))),
   -- Cada nombre se busca en el catálogo una sola vez (antes, una vez por línea).
   nombres as materialized (
@@ -203,7 +336,7 @@ AS $$
     join public.tarea_elementos e on e.tarea_id = t.id
    where j.persona_id = p_operario and t.estado = 'hecha'
      and t.terminada_en > p_desde and t.terminada_en <= p_hasta
-     and (((t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'entrega_extra:%') and e.tipo = 'caja_bolsa')
+     and (((t.clave in ('bolsas', 'preparar_envio', 'preparar_envio_viernes') or t.clave like 'reposicion_extra:%') and e.tipo = 'caja_bolsa')
           or (t.clave like 'pedido_nacex%' and e.tipo = 'referencia_produccion'))
 $$;
 
@@ -230,7 +363,7 @@ AS $$
         cross join lateral (values (x.destino_id, x.cantidad), (x.origen_id, -x.cantidad)) v(destino_id, cantidad)
        where j.persona_id = p_operario and t.estado = 'hecha' and t.clave = 'bolsas' and x.accion = 'otra_tienda') s
    where s.terminada_en <= p_ahora and s.terminada_en > p_ahora - interval '3 days'
-     and (((s.clave = 'bolsas' or s.clave like 'entrega_extra:%')
+     and (((s.clave = 'bolsas' or s.clave like 'reposicion_extra:%')
            and p_ahora <= motor.en_local(motor.fecha_local(s.terminada_en),
                                          motor.config_hora('en_camino_reparto_hasta', '23:30')))
           or (s.clave in ('preparar_envio', 'preparar_envio_viernes')
@@ -260,13 +393,13 @@ AS $$
               and d.resuelto_en <= p_momento), 0)::int else 0 end
     from public.repartos r cross join salio s
     cross join lateral jsonb_array_elements(r.resultado -> 'produccion') with ordinality a(x, n)
-   where r.jornada_id = p_jornada and r.estado = 'aceptado'
+   where r.jornada_id = p_jornada and r.estado = 'aceptado' and r.tipo <> 'extra'
      and not case r.tipo when 'reparto' then s.bolsas else s.envio end
   union all
-  -- T-0039: las entregas extra que aún no han salido.
+  -- T-0039: las reposiciones extra que aún no han salido.
   select 'extra', null::uuid, t.creada_en, e.producto, e.formato, e.cantidad
     from public.tareas t join public.tarea_elementos e on e.tarea_id = t.id and e.tipo = 'caja_bolsa'
-   where t.jornada_id = p_jornada and t.clave like 'entrega_extra:%' and t.estado <> 'cancelada'
+   where t.jornada_id = p_jornada and t.clave like 'reposicion_extra:%' and t.estado <> 'cancelada'
      and not (t.estado = 'hecha' and coalesce(t.terminada_en, '-infinity') <= p_momento)
   union all
   select 'pedido_' || p.entrega, p.id, p.registrado_en, l ->> 'producto', coalesce(l ->> 'formato', ''),
@@ -314,7 +447,7 @@ create or replace function motor.es_del_reparto(p_clave text)
 AS $$
   select coalesce(split_part(p_clave, ':', 1) in ('produccion_reparto', 'bolsas', 'salida_reparto', 'pedido_tienda',
                                                   'preparar_envio', 'preparar_envio_viernes', 'pedido_cliente',
-                                                  'pedido_nacex', 'pedido_nacex_viernes', 'nacex_viernes', 'nacex_salida', 'entrega_extra'),
+                                                  'pedido_nacex', 'pedido_nacex_viernes', 'nacex_viernes', 'nacex_salida', 'reposicion_extra'),
                   false)
 $$;
 
@@ -350,7 +483,7 @@ begin
                                                               || case when pc.destino_id is distinct from e.destino_id
                                                                       then ' · ' || pcd.nombre else '' end
                              when e.lote = 'envio' then 'Envío'
-                             when e.lote = 'extra' then 'Entrega extra'
+                             when e.lote = 'extra' then 'Reposición extra'
                              else 'Bolsa de reposición' end,
                'cantidad', e.cantidad, 'cantidad_hecha', e.cantidad_hecha, 'motivo', e.motivo,
                'orden_sugerido', e.orden_sugerido, 'estado', e.estado)
@@ -504,7 +637,38 @@ begin
 end;
 $$;
 
-create or replace function motor.bolsa_tienda_json(p_centro uuid, p_fecha date)
+create or replace function motor.atender_peticiones_tienda(p_reparto uuid, p_lista jsonb, p_ahora timestamp with time zone)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $$
+declare
+  r public.repartos;
+  v_n integer;
+begin
+  select * into r from public.repartos where id = p_reparto;
+  update public.peticiones_tienda
+     set estado = 'pendiente', reparto_id = null, atendida_en = null
+   where estado = 'atendida'
+     and reparto_id in (select x.id from public.repartos x where x.jornada_id = r.jornada_id and x.tipo = r.tipo
+                                                                 and (r.tipo <> 'extra' or x.id = r.id));
+  update public.peticiones_tienda p
+     set estado = 'atendida', reparto_id = r.id, atendida_en = p_ahora
+   where p.estado = 'pendiente'
+     and exists (select 1 from motor.destino_peticion(p.centro_id) d, jsonb_array_elements(coalesce(p_lista, '[]')) x
+                  where d.tipo = case when r.tipo = 'extra' then 'reparto' else r.tipo end and (x ->> 'destino_id')::uuid = d.destino_id
+                    and upper(x ->> 'texto') = upper(p.texto));
+  get diagnostics v_n = row_count;
+  if v_n > 0 then
+    perform motor.registrar('peticiones_tienda_atendidas', null, r.jornada_id, null,
+                            jsonb_build_object('reparto', r.id, 'atendidas', v_n));
+  end if;
+  return v_n;
+end;
+$$;
+
+drop function motor.bolsa_tienda_json(uuid, date);
+create function motor.bolsa_tienda_json(p_centro uuid, p_fecha date, p_tarea_extra uuid default null)
  RETURNS jsonb
  LANGUAGE sql
  STABLE
@@ -524,7 +688,94 @@ AS $$
                          'sobran', coalesce(b.sobran, '[]'::jsonb),
                          'incidencia_id', b.incidencia_id) end)
     || motor.bolsa_contenido(b.reparto_id, b.centro_id)
-  from public.bolsas_tienda b where b.centro_id = p_centro and b.fecha = p_fecha and not b.extra
+  from public.bolsas_tienda b where b.centro_id = p_centro
+     -- T-0039: la bolsa del reparto de ese día o, con su tarea, la de una reposición extra.
+     and case when p_tarea_extra is null then b.fecha = p_fecha and not b.extra else b.extra and b.tarea_id = p_tarea_extra end
+$$;
+revoke all on function motor.bolsa_tienda_json(uuid, date, uuid) from public, anon, authenticated;
+
+create or replace function motor.tarea_tienda_json(p_tarea uuid, p_ahora timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $$
+begin
+  return (
+  select jsonb_build_object(
+    'id', t.id, 'clave', t.clave, 'titulo', t.titulo, 'porque', t.porque, 'tipo', t.contenido,
+    'hora', motor.hora_texto(t.disponible_desde), 'desde', t.disponible_desde,
+    'estado', t.estado,
+    -- Tarea 40: se puede marcar hasta una hora después de cerrar (limite_tienda_en); pasado eso, no.
+    'se_puede_marcar', case when t.contenido = 'explicar' then motor.explicar_abierta(t.id, p_ahora)  -- Tarea 47
+                            else t.estado = 'pendiente' and t.disponible_desde <= p_ahora
+                                 and p_ahora < coalesce(li.limite, 'infinity'::timestamptz) end,
+    -- Pasado el margen del cierre, lo que no se ha hecho queda como no hecho (no pasa al día siguiente).
+    -- Tarea 33: con la ayuda que usan también las marcas del panel y los cierres de caja (Tarea 40: con el margen).
+    -- Tarea 47: «Explica…» no cuenta nunca como no hecha.
+    'no_hecha', t.estado = 'pendiente' and t.contenido <> 'explicar' and p_ahora >= li.limite,
+    'motivo', t.motivo_no_hecha,
+    'terminada_en', t.terminada_en, 'hora_fin', motor.hora_texto(t.terminada_en),
+    'hecha_por', case when t.estado in ('hecha', 'cancelada') then (
+      select r.datos ->> 'hecha_por' from public.registro_eventos r
+       where r.tarea_id = t.id and r.tipo in ('tarea_terminada', 'video_no_pudo') order by r.id desc limit 1) end,
+    'puntos', coalesce((
+      select jsonb_agg(jsonb_build_object('id', e.id,
+                                          -- T-0021 · Tarea 50: con ventas en la tablet, el cierre de caja se cuadra con la Z.
+                                          'texto', case when k.cuadra
+                                                        then 'Cierre de caja: ¿coincide con la Z?' else e.producto end,
+                                          'hecho', e.estado = 'hecho',
+                                          'hecho_por', e.calculo ->> 'hecho_por', 'a_las', motor.hora_texto(e.terminado_en),
+                                          -- Tarea 28: los puntos que piden algo más que un toque.
+                                          'pide', case when k.cuadra then 'cuadrar_caja'
+                                                  else case k.especial when 'efectivo' then 'efectivo'
+                                                                               when 'cierre_caja' then 'cierre_caja'
+                                                                               -- Tarea 30b: Z y nº de ventas.
+                                                                               when 'cierre_caja_corto' then 'cierre_caja_corto' end end,
+                                          'efectivo_esperado', case when k.especial = 'efectivo'
+                                                                    then (e.calculo ->> 'esperado')::numeric end,
+                                          'datos', e.calculo -> 'datos')
+                       -- T-0021 · Tarea 50: los totales de la app y si espera al recuento.
+                       || case when k.cuadra
+                               then jsonb_build_object('caja', motor.caja_app_json(j.centro_id, j.fecha, t.id)) else '{}'::jsonb end
+                       order by e.orden_sugerido, e.producto)
+        from public.tarea_elementos e
+        cross join lateral (select motor.punto_especial(e) as especial offset 0) pe
+        cross join lateral (
+          select pe.especial, case when pe.especial in ('cierre_caja', 'cierre_caja_corto')
+                                   then motor.cuadra_con_app(j.centro_id, e) else false end as cuadra offset 0) k
+       where e.tarea_id = t.id and e.tipo = 'punto'), '[]'::jsonb),
+    'video', (select jsonb_build_object('enlace', v.enlace, 'aprendido', v.aprendido, 'no_pudo', v.no_pudo)
+                from public.videos_tienda v where v.tarea_id = t.id),
+    -- Tarea 28: lo que trae la bolsa («Recibe la bolsa» y «Coloca y apunta la reposición»).
+    'bolsa', case when t.clave in ('recibe_bolsa', 'reposicion') then motor.bolsa_tienda_json(j.centro_id, j.fecha)
+                  -- T-0039: «Reposición extra», con lo suyo.
+                  when t.clave like 'reposicion_extra:%' then motor.bolsa_tienda_json(j.centro_id, j.fecha, t.id) end,
+    -- Tarea 28: lo que se ha pedido en «Revisa las muestras».
+    'muestras', case when t.contenido = 'muestras' then coalesce((
+      select jsonb_agg(jsonb_build_object('producto', p.producto, 'formato', p.formato, 'cantidad', p.cantidad,
+                                          'estado', p.estado) order by p.creada_en, p.id)
+        from public.peticiones_tienda p where p.tarea_id = t.id), '[]'::jsonb) end,
+    -- Tarea 31: lo que se ha apuntado en «Revisa los productos atascados», con su estado.
+    'atascados', case when t.contenido = 'atascados' then coalesce((
+      select jsonb_agg(motor.atascado_json(a.id, 'tiene', p_ahora) order by a.creada_en, a.producto)
+        from public.atascados a where a.tarea_id = t.id), '[]'::jsonb) end)
+    -- T-0019 · Tarea 47: «Explica…», con para quién es y una línea por caso (el más antiguo primero).
+    || case when t.contenido = 'explicar' then jsonb_build_object(
+         'para', (select jsonb_build_object('persona_tienda_id', pt.id, 'nombre', pt.nombre)
+                    from public.personas_tienda pt where pt.id = split_part(t.clave, ':', 2)::uuid),
+         'lineas', coalesce((
+           select jsonb_agg(jsonb_build_object('caso_id', c.id, 'texto', motor.texto_caso(c), 'respuesta', c.respuesta)
+                            order by c.fecha, c.turno, c.tipo <> 'retraso', c.creado_en, c.tarea_titulo)
+             from public.casos_tienda c where c.tarea_explica_id = t.id), '[]'::jsonb))
+       else '{}'::jsonb end
+    -- T-0021 · Tarea 50: «Recuento de cajas», en qué punto está (sin cifras).
+    || case when t.contenido = 'recuento_cajas' then jsonb_build_object('recuento', motor.recuento_estado_json(t.id))
+       else '{}'::jsonb end
+  from public.tareas t join public.jornadas j on j.id = t.jornada_id
+  cross join lateral (select motor.limite_tienda_en(j.persona_id, j.fecha) as limite offset 0) li
+  where t.id = p_tarea);
+end;
 $$;
 
 create or replace function motor.preparar_bolsa_tienda(p_persona uuid, p_jornada uuid, p_ahora timestamp with time zone)
@@ -616,7 +867,9 @@ begin
   end if;
   select * into t from public.tareas where id = p_tarea;
   select * into j from public.jornadas where id = t.jornada_id;
-  select * into b from public.bolsas_tienda where centro_id = j.centro_id and fecha = j.fecha and not extra;
+  select * into b from public.bolsas_tienda where centro_id = j.centro_id
+     -- T-0039: «Reposición extra», la de su tarea.
+     and case when t.clave like 'reposicion_extra:%' then extra and tarea_id = t.id else fecha = j.fecha and not extra end;
   tt := motor.en_turno_tienda(j.id);
   v_contenido := motor.bolsa_contenido(b.reparto_id, b.centro_id);
   -- Lo que falta o sobra, con la lista (Tarea 30b: la misma comprobación que en «Envíos»; Tarea 39: también lo de más).
@@ -637,7 +890,7 @@ begin
     insert into public.incidencias (jornada_id, persona_id, tarea_id, descripcion, iniciada_en, id_cliente, opcion, quien,
                                     estado, creada_por)
     values (j.id, p_persona, t.id,
-            'Bolsa del reparto del ' || to_char(j.fecha, 'DD/MM') || '. ' || motor.diferencias_texto(v_faltan, v_sobran)
+            case when b.extra then 'Reposición extra del ' else 'Bolsa del reparto del ' end || to_char(j.fecha, 'DD/MM') || '. ' || motor.diferencias_texto(v_faltan, v_sobran)
               || coalesce('. ' || v_nota, '') || coalesce(' (' || tt.nombre || ')', ''),
             p_ahora, md5('falta_reposicion:' || b.id)::uuid, 'falta_reposicion', 'administracion', 'abierta', p_persona)
     on conflict (id_cliente) do nothing
@@ -670,28 +923,6 @@ declare
   x record;
 begin
   select * into pe from public.personas where id = p_persona;
-  -- T-0039: las entregas extra a esta tienda, en cuanto el almacén termina de prepararlas (el mismo día).
-  for x in
-    select r.id as reparto_id, j.fecha, t.terminada_en as preparado
-      from public.repartos r
-      join public.jornadas j on j.id = r.jornada_id
-      join public.tareas t on t.id = (r.resultado -> 'tareas' ->> 'bolsas')::uuid
-     where r.tipo = 'extra' and r.estado = 'aceptado' and j.fecha between v_hoy - 7 and v_hoy
-       and t.estado = 'hecha' and t.terminada_en <= p_ahora
-       and exists (select 1 from public.tarea_elementos e
-                    where e.tarea_id = t.id and e.destino_id = pe.centro_id and e.cantidad_hecha > 0)
-       and not exists (select 1 from public.bolsas_tienda b where b.reparto_id = r.id and b.extra)
-     order by t.terminada_en
-  loop
-    insert into public.bolsas_tienda (centro_id, fecha, reparto_id, tarea_id, salida_en, extra)
-    values (pe.centro_id, x.fecha, x.reparto_id, null, x.preparado, true)
-    on conflict (reparto_id) where extra do nothing;
-    if found then
-      perform motor.registrar('entrega_extra_en_camino', p_persona, null, null,
-                              jsonb_build_object('reparto', x.reparto_id, 'fecha', x.fecha, 'preparado', x.preparado));
-    end if;
-  end loop;
-
   v_destino := motor.destino_envio(pe.centro_id);
   if v_destino is null then
     return;
@@ -721,340 +952,81 @@ begin
 end;
 $$;
 
-create or replace function motor.envios_tienda_json(p_centro uuid, p_ahora timestamp with time zone)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
- SET search_path TO ''
-AS $$
-begin
-  return (
-  select coalesce(jsonb_agg(
-           jsonb_build_object(
-             'id', b.id, 'reparto_id', b.reparto_id, 'fecha', b.fecha, 'preparado', motor.hora_texto(b.salida_en),
-             'destino', d.nombre,
-             -- T-0039: «envio» o «extra» (una entrega extra: puede haber varias el mismo día).
-             'tipo', r.tipo)
-           || motor.bolsa_contenido(b.reparto_id, d.id)
-           order by b.fecha, b.salida_en), '[]'::jsonb)
-    from public.bolsas_tienda b
-    join public.repartos r on r.id = b.reparto_id and r.tipo in ('envio', 'extra')
-    join public.centros_trabajo d on d.id = case when b.extra then b.centro_id else motor.destino_envio(b.centro_id) end
-   where b.centro_id = p_centro and b.reposicion is null);
-end;
-$$;
-
-create or replace function motor.envios_sin_confirmar(p_centro uuid)
- RETURNS integer
- LANGUAGE sql
- STABLE
- SET search_path TO ''
-AS $$
-  select count(*)::int from public.bolsas_tienda b join public.repartos r on r.id = b.reparto_id
-   where b.centro_id = p_centro and r.tipo in ('envio', 'extra') and b.reposicion is null
-$$;
-
-create or replace function motor.confirmar_envio_de(p_persona uuid, p_envio uuid, p_faltan jsonb, p_nota text, p_ahora timestamp with time zone, p_llegado jsonb DEFAULT NULL::jsonb, p_de_mas jsonb DEFAULT NULL::jsonb)
+create or replace function motor.tienda_hoy_de(p_persona uuid, p_ahora timestamp with time zone)
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $$
 declare
+  v_hoy date := motor.fecha_local(p_ahora);
+  v_dia integer := extract(isodow from v_hoy);
   pe public.personas;
-  b public.bolsas_tienda;
+  c public.centros_trabajo;
   v_jornada uuid;
+  v_turno text;
   tt public.turnos_tienda;
-  v_dif jsonb;
-  v_faltan jsonb;
-  v_sobran jsonb;
-  v_hay boolean;
-  v_nota text := nullif(btrim(regexp_replace(coalesce(p_nota, ''), '\s+', ' ', 'g')), '');
-  v_incidencia uuid;
+  v_atascados jsonb;
 begin
   select * into pe from public.personas where id = p_persona;
-  select bt.* into b from public.bolsas_tienda bt join public.repartos r on r.id = bt.reparto_id and r.tipo in ('envio', 'extra')
-   where bt.id = p_envio and bt.centro_id = pe.centro_id for update of bt;
-  if b.id is null then
-    return motor.error('NO_ENCONTRADO', 'Ese envío no existe.');
-  end if;
-  if b.reposicion is not null then
-    return motor.error('ESTADO_NO_VALIDO', 'Ese envío ya está confirmado.', jsonb_build_object('resultado', b.reposicion));
-  end if;
-  v_jornada := motor.generar_jornada(p_persona, motor.fecha_local(p_ahora));
-  if v_jornada is null then
-    return motor.error('SIN_JORNADA', 'Hoy la tienda no abre.');
-  end if;
+  select * into c from public.centros_trabajo where id = pe.centro_id;
+  v_jornada := motor.generar_jornada(p_persona, v_hoy);
+  -- Tarea 28: si ha salido el reparto y trae bolsa para esta tienda, «Recibe la bolsa».
+  perform motor.preparar_bolsa_tienda(p_persona, v_jornada, p_ahora);
+  -- T-0039: las reposiciones extra que el almacén ya ha preparado.
+  perform motor.preparar_reposiciones_extra(p_persona, v_jornada, p_ahora);
+  -- Tarea 30b: las tiendas que reciben por envío, los envíos que les han salido.
+  perform motor.preparar_envios_tienda(p_persona, p_ahora);
+  -- Tarea 31: lo ofrecido el martes que nadie ha pedido pasa a Administración.
+  perform motor.vencer_atascados(p_ahora);
+  v_atascados := motor.atascados_tienda_json(c.id, p_ahora);
+  v_turno := motor.turno_tienda_ahora(p_persona, p_ahora);
   tt := motor.en_turno_tienda(v_jornada);
-  if tt.id is null then
-    return motor.error('SIN_PERSONA', 'Elige primero quién está en la tienda.');
-  end if;
-  v_dif := motor.faltan_de_lista(motor.bolsa_contenido(b.reparto_id, case when b.extra then b.centro_id
-                                                                              else motor.destino_envio(b.centro_id) end), p_faltan,
-                                 p_llegado, p_de_mas);
-  if v_dif ? 'error' then
-    return v_dif;
-  end if;
-  v_faltan := v_dif -> 'faltan';
-  v_sobran := v_dif -> 'sobran';
-  v_hay := jsonb_array_length(v_faltan) + jsonb_array_length(v_sobran) > 0;
-  if v_nota is not null and length(v_nota) > 200 then
-    return motor.error('DATOS_NO_VALIDOS', 'La nota, en una línea (200 letras como máximo).');
-  end if;
-
-  if v_hay then
-    insert into public.incidencias (jornada_id, persona_id, descripcion, iniciada_en, id_cliente, opcion, quien, estado, creada_por)
-    values (v_jornada, p_persona,
-            case when b.extra then 'Entrega extra del ' else 'Envío del ' end || to_char(b.fecha, 'DD/MM') || '. ' || motor.diferencias_texto(v_faltan, v_sobran)
-              || coalesce('. ' || v_nota, '') || ' (' || tt.nombre || ')',
-            p_ahora, md5('falta_envio:' || b.id)::uuid, 'falta_envio', 'administracion', 'abierta', p_persona)
-    on conflict (id_cliente) do nothing
-    returning id into v_incidencia;
-  end if;
-  update public.bolsas_tienda
-     set reposicion = case when v_hay then 'falta' else 'bien' end,
-         reposicion_en = p_ahora, reposicion_por = tt.nombre, faltan = v_faltan, sobran = v_sobran,
-         incidencia_id = v_incidencia
-   where id = b.id;
-  -- T-0026: lo recibido entra en el stock de la tienda (en Gipuzkoa, el de Rentería y Donosti).
-  perform motor.recibir_envio_stock(b.id, p_ahora, tt.persona_tienda_id, tt.nombre);
-  perform motor.registrar('envio_confirmado', p_persona, v_jornada, null,
-                          jsonb_build_object('envio', b.id, 'reparto', b.reparto_id, 'faltan', v_faltan, 'sobran', v_sobran,
-                                             'nota', v_nota, 'incidencia', v_incidencia, 'por', tt.nombre, 'a_las', p_ahora));
-  return motor.tienda_hoy_de(p_persona, p_ahora);
-end;
-$$;
-
-create or replace function motor.recibir_envio_stock(p_bolsa uuid, p_ahora timestamp with time zone, p_persona_tienda uuid, p_nombre text)
- RETURNS void
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $$
-declare
-  b public.bolsas_tienda;
-  v_tipo text;
-  v_destino uuid;
-  v_contenido jsonb;
-begin
-  select * into b from public.bolsas_tienda where id = p_bolsa;
-  if b.id is null then
-    return;
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended('recibir:' || b.id, 0));
-  select r.tipo into v_tipo from public.repartos r where r.id = b.reparto_id;
-  v_destino := coalesce(case when b.extra then b.centro_id end, motor.destino_envio(b.centro_id), b.centro_id);
-  v_contenido := motor.bolsa_contenido(b.reparto_id, v_destino);
-
-  -- Lo recibido en la tienda.
-  if motor.ventas_activas(b.centro_id)
-     and not exists (select 1 from public.movimientos_stock_tienda m
-                      where m.bolsa_tienda_id = b.id and m.motivo in ('envio', 'reparto')) then
-    insert into public.movimientos_stock_tienda (centro_id, fecha, producto_id, formato_id, cantidad, motivo,
-                                                 persona_tienda_id, nombre, creado_en, bolsa_tienda_id)
-    select b.centro_id, motor.fecha_local(p_ahora), x.producto_id, x.formato_id, sum(s.cantidad)::int,
-           case when v_tipo = 'envio' then 'envio' else 'reparto' end, p_persona_tienda, p_nombre, p_ahora, b.id
-      from (
-        -- Lo enviado, y lo que falta o sobra de cada caja de la lista (por su clave).
-        select c ->> 'producto' as producto, c ->> 'formato' as formato,
-               (c ->> 'cantidad')::int
-               - coalesce((select sum((f ->> 'cantidad')::int) from jsonb_array_elements(coalesce(b.faltan, '[]')) f
-                            where f ->> 'clave' = c ->> 'clave'), 0)
-               + coalesce((select sum((f ->> 'cantidad')::int) from jsonb_array_elements(coalesce(b.sobran, '[]')) f
-                            where f ->> 'clave' = c ->> 'clave'), 0) as cantidad
-          from jsonb_array_elements(v_contenido -> 'productos') c
-        union all
-        -- T-0040: los pedidos de cliente que se dejan en la tienda (salvo los que faltan, enteros).
-        select l ->> 'producto', l ->> 'formato', (l ->> 'cantidad')::int
-          from jsonb_array_elements(v_contenido -> 'pedidos') c
-          cross join lateral jsonb_array_elements(c -> 'lineas') l
-         where not exists (select 1 from jsonb_array_elements(coalesce(b.faltan, '[]')) f where f ->> 'clave' = c ->> 'clave')
-        union all
-        -- Lo que ha llegado y no estaba en la lista («de_mas:producto|formato»).
-        select split_part(substr(f ->> 'clave', 8), '|', 1), split_part(substr(f ->> 'clave', 8), '|', 2), (f ->> 'cantidad')::int
-          from jsonb_array_elements(coalesce(b.sobran, '[]')) f where f ->> 'clave' like 'de_mas:%') s
-      cross join lateral motor.producto_hoja(s.producto, s.formato) x
-     where x.producto_id is not null and x.formato_id is not null
-     group by x.producto_id, x.formato_id
-    having sum(s.cantidad) <> 0;
-  end if;
-
-  -- Lo que la bolsa trae de otra tienda (R1e): sale de esa tienda.
-  insert into public.movimientos_stock_tienda (centro_id, fecha, producto_id, formato_id, cantidad, motivo, creado_en,
-                                               bolsa_tienda_id)
-  select (d ->> 'origen_id')::uuid, motor.fecha_local(p_ahora), x.producto_id, x.formato_id, -sum((d ->> 'cantidad')::int)::int,
-         'traspaso', p_ahora, b.id
-    from jsonb_array_elements(v_contenido -> 'productos') c
-    cross join lateral jsonb_array_elements(coalesce(c -> 'de', '[]')) d
-    cross join lateral motor.producto_hoja(c ->> 'producto', c ->> 'formato') x
-   where x.producto_id is not null and x.formato_id is not null and motor.ventas_activas((d ->> 'origen_id')::uuid)
-     and not exists (select 1 from public.movimientos_stock_tienda m
-                      where m.bolsa_tienda_id = b.id and m.motivo = 'traspaso')
-   group by 1, 3, 4;
-
-  -- Los atascados que había pedido una tienda por envío: entran en esa tienda (salvo si faltan).
-  insert into public.movimientos_stock_tienda (centro_id, fecha, producto_id, formato_id, cantidad, motivo, creado_en,
-                                               bolsa_tienda_id, atascado_id)
-  select p.centro_id, motor.fecha_local(p_ahora), x.producto_id, x.formato_id, a.cantidad, 'atascado', p_ahora, b.id, a.id
-    from public.peticiones_tienda p
-    join public.atascados a on a.peticion_id = p.id
-    cross join lateral motor.producto_hoja(a.producto, a.formato) x
-   where p.reparto_id = b.reparto_id and p.tipo = 'atascado'
-     and (select d.destino_id from motor.destino_peticion(p.centro_id) d) = v_destino
-     and x.producto_id is not null and x.formato_id is not null and motor.ventas_activas(p.centro_id)
-     and not exists (select 1 from jsonb_array_elements(coalesce(b.faltan, '[]')) f
-                      where upper(f ->> 'clave') = upper('peticion:' || p.texto))
-     and not exists (select 1 from public.movimientos_stock_tienda m where m.atascado_id = a.id and m.cantidad > 0);
-  update public.atascados a set recibido_en = p_ahora
-    from public.peticiones_tienda p
-   where p.reparto_id = b.reparto_id and p.tipo = 'atascado' and a.peticion_id = p.id and a.recibido_en is null
-     and exists (select 1 from public.movimientos_stock_tienda m where m.atascado_id = a.id and m.bolsa_tienda_id = b.id);
-end;
-$$;
-
--- Lo que se puede elegir: las tiendas y las cajas del catálogo, con las que hay en el almacén según la app.
-create function motor.opciones_entrega_extra_de(p_ahora timestamptz)
-returns jsonb language sql stable set search_path to '' as $$
-  with s as materialized (select x.producto_id, x.formato_id, x.esperado from motor.stock_almacen_esperado(p_ahora) x
-                           where x.tipo = 'cajas' and motor.stock_almacen_activo())
-  select jsonb_build_object(
-    'tiendas', coalesce((select jsonb_agg(jsonb_build_object('tienda_id', c.id, 'tienda', c.nombre) order by c.nombre)
-                           from public.centros_trabajo c where c.tipo = 'tienda' and c.activo), '[]'::jsonb),
-    'productos', coalesce((
-      select jsonb_agg(jsonb_build_object('producto_id', p.id, 'formato_id', f.id, 'texto', p.nombre || ' ' || f.nombre,
-                                          'categoria', c.nombre, 'en_almacen', s.esperado::int)
-                       order by c.orden, c.nombre, p.orden, p.nombre, f.orden)
-        from motor.lineas_almacen_cajas() x
-        join public.catalogo_productos p on p.id = x.producto_id
-        join public.catalogo_formatos f on f.id = x.formato_id
-        join public.catalogo_categorias c on c.id = p.categoria_id
-        left join s on s.producto_id = x.producto_id and s.formato_id = x.formato_id), '[]'::jsonb))
-$$;
-
-create function motor.crear_entrega_extra_de(p_persona uuid, p_id_cliente uuid, p_tienda uuid, p_lineas jsonb, p_ahora timestamptz)
-returns jsonb language plpgsql set search_path to '' as $$
-declare
-  v_rol text := (select rol from public.personas where id = p_persona);
-  v_operario uuid := case when v_rol = 'operario' then p_persona else motor.operario_por_defecto() end;
-  v_tienda text;
-  v_jornada uuid;
-  v_reparto uuid;
-  v_tarea uuid;
-  v_ya boolean := false;
-  v_lineas jsonb := '[]';
-  v_prod uuid;
-  v_fmt uuid;
-  v_cant integer;
-  v_texto text;
-  x jsonb;
-begin
-  if p_id_cliente is null then
-    return motor.error('DATOS_NO_VALIDOS', 'Falta el id_cliente de la entrega.');
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended('entrega_extra:' || p_id_cliente, 0));
-  -- Repetir con el mismo id_cliente no la duplica.
-  select r.id, (r.resultado -> 'tareas' ->> 'bolsas')::uuid into v_reparto, v_tarea
-    from public.repartos r where r.id_cliente = p_id_cliente and r.tipo = 'extra';
-  if v_reparto is not null then
-    v_ya := true;
-  else
-    select nombre into v_tienda from public.centros_trabajo where id = p_tienda and tipo = 'tienda' and activo;
-    if v_tienda is null then
-      return motor.error('DATOS_NO_VALIDOS', 'Elige una tienda.');
-    end if;
-    if p_lineas is null or jsonb_typeof(p_lineas) <> 'array' or jsonb_array_length(p_lineas) = 0 then
-      return motor.error('DATOS_NO_VALIDOS', 'Elige al menos un producto.');
-    end if;
-    for x in select * from jsonb_array_elements(p_lineas) loop
-      v_prod := case when jsonb_typeof(x) = 'object' then motor.catalogo_uuid(x -> 'producto_id') end;
-      v_fmt := case when jsonb_typeof(x) = 'object' then motor.catalogo_uuid(x -> 'formato_id') end;
-      select p.nombre || ' ' || f.nombre into v_texto
-        from motor.lineas_almacen_cajas() l join public.catalogo_productos p on p.id = l.producto_id
-        join public.catalogo_formatos f on f.id = l.formato_id
-       where l.producto_id = v_prod and l.formato_id = v_fmt;
-      if v_texto is null then
-        return motor.error('DATOS_NO_VALIDOS', 'Elige los productos de la lista.');
-      end if;
-      if jsonb_typeof(x -> 'cantidad') is distinct from 'number' or (x ->> 'cantidad')::numeric not between 1 and 99
-         or (x ->> 'cantidad')::numeric <> trunc((x ->> 'cantidad')::numeric) then
-        return motor.error('DATOS_NO_VALIDOS', 'Cuántas cajas de ' || v_texto || ': de 1 a 99.',
-                           jsonb_build_object('producto_id', v_prod, 'formato_id', v_fmt));
-      end if;
-      v_cant := (x ->> 'cantidad')::numeric::int;
-      if exists (select 1 from jsonb_array_elements(v_lineas) l
-                  where l ->> 'producto_id' = v_prod::text and l ->> 'formato_id' = v_fmt::text) then
-        return motor.error('DATOS_NO_VALIDOS', 'Cada producto, una sola vez: ' || v_texto || '.',
-                           jsonb_build_object('producto_id', v_prod, 'formato_id', v_fmt));
-      end if;
-      v_lineas := v_lineas || jsonb_build_object('producto_id', v_prod, 'formato_id', v_fmt, 'cantidad', v_cant);
-    end loop;
-
-    v_jornada := case when v_operario is not null then motor.generar_jornada(v_operario, motor.fecha_local(p_ahora)) end;
-    if v_jornada is null then
-      return motor.error('SIN_JORNADA', 'Hoy el almacén no trabaja: no se puede preparar una entrega extra.');
-    end if;
-    if (motor.turno_abierto(v_jornada)).id is null and motor.turno_a_empezar(v_jornada, p_ahora) is null then
-      return motor.error('TURNOS_CERRADOS', 'El almacén ya ha terminado por hoy: no se puede preparar una entrega extra.');
-    end if;
-
-    -- Urgente: le sale en cuanto termina lo que está haciendo. Si no se hace hoy, consta como no hecha (no pasa a mañana).
-    insert into public.tareas (jornada_id, clave, origen, titulo, porque, contenido, obligatoria, urgente, disponible_desde,
-                               no_terminada, orden, creada_por, id_cliente)
-    values (v_jornada, 'entrega_extra:' || p_id_cliente, case when v_rol = 'operario' then 'evento' else 'administracion' end,
-            'Prepara la entrega extra para ' || v_tienda,
-            'Va hoy, fuera de la bolsa del reparto. Marca lo que metes: al terminar, va de camino a la tienda.',
-            'bolsas', true, true, p_ahora, 'nada', 40, p_persona, p_id_cliente)
-    returning id into v_tarea;
-    insert into public.tarea_elementos (tarea_id, tipo, lote, producto, formato, categoria, destino_id, cantidad, orden_sugerido)
-    select v_tarea, 'caja_bolsa', 'extra', p.nombre, f.nombre, c.nombre, p_tienda, (l ->> 'cantidad')::int,
-           row_number() over (order by c.orden, c.nombre, p.orden, p.nombre, f.orden)
-      from jsonb_array_elements(v_lineas) l
-      join public.catalogo_productos p on p.id = (l ->> 'producto_id')::uuid
-      join public.catalogo_formatos f on f.id = (l ->> 'formato_id')::uuid
-      join public.catalogo_categorias c on c.id = p.categoria_id;
-    insert into public.repartos (jornada_id, tipo, texto_original, huella, estado, resultado, pegado_por, pegado_en, id_cliente)
-    values (v_jornada, 'extra', 'Entrega extra', 'entrega_extra:' || p_id_cliente, 'aceptado',
-            jsonb_build_object('tareas', jsonb_build_object('bolsas', v_tarea), 'produccion', '[]'::jsonb), p_persona, p_ahora, p_id_cliente)
-    returning id into v_reparto;
-    perform motor.registrar('entrega_extra_creada', p_persona, v_jornada, v_tarea,
-                            jsonb_build_object('reparto', v_reparto, 'tienda', p_tienda, 'lineas', v_lineas, 'a_las', p_ahora));
-  end if;
-
   return jsonb_build_object(
-    'ya_creada', v_ya, 'tarea_id', v_tarea, 'tarea', motor.tarea_json(v_tarea),
-    -- Lo que, según la app, no hay en el almacén (no impide crearla: el operario marca lo que mete de verdad).
-    'avisos', case when v_ya or not motor.stock_almacen_activo() then '[]'::jsonb else coalesce((
-      select jsonb_agg('De ' || p.nombre || ' ' || f.nombre || ' hay ' || greatest(coalesce(s.esperado, 0), 0)::int
-                       || ' en el almacén según la app y pides ' || (l ->> 'cantidad') || '.' order by p.nombre, f.orden)
-        from jsonb_array_elements(v_lineas) l
-        join public.catalogo_productos p on p.id = (l ->> 'producto_id')::uuid
-        join public.catalogo_formatos f on f.id = (l ->> 'formato_id')::uuid
-        left join motor.stock_almacen_esperado(p_ahora) s on s.tipo = 'cajas' and s.producto_id = p.id and s.formato_id = f.id
-       where coalesce(s.esperado, 0) < (l ->> 'cantidad')::int), '[]'::jsonb) end)
-    -- El operario sigue con lo que le toca ahora, como al terminar una tarea.
-    || case when v_rol = 'operario' then jsonb_build_object('tarea_activa', motor.tarea_activa_de(p_persona, p_ahora)) else '{}'::jsonb end;
+    'tienda', jsonb_build_object('id', c.id, 'codigo', c.codigo, 'nombre', c.nombre),
+    'fecha', v_hoy,
+    'ahora', motor.hora_texto(p_ahora),
+    'abierta_hoy', v_jornada is not null,
+    'cerrado', motor.dia_cerrado(c.id, v_hoy),
+    -- Tarea 32: el horario, los avisos y las tareas, con las mismas ayudas que el panel de Administración.
+    'horario', motor.horario_tienda_json(p_persona, v_hoy),
+    'turno', v_turno,
+    'en_turno', case when tt.id is not null then
+      jsonb_build_object('persona_id', tt.persona_tienda_id, 'nombre', tt.nombre, 'turno', tt.turno,
+                         'desde', motor.hora_texto(tt.empezado_en)) end,
+    'personas', coalesce((
+      select jsonb_agg(x.o order by x.sugerida desc, x.nombre)
+        from (select pt.nombre,
+                     (pt.cuando = 'siempre' or (pt.cuando = 'entre_semana' and v_dia <= 5) or (pt.cuando = 'sabados' and v_dia = 6))
+                     and (pt.turno is null or v_turno is null or pt.turno = v_turno) as sugerida,
+                     jsonb_build_object('id', pt.id, 'nombre', pt.nombre, 'cuando', pt.cuando, 'turno', pt.turno,
+                       'sugerida', (pt.cuando = 'siempre' or (pt.cuando = 'entre_semana' and v_dia <= 5) or (pt.cuando = 'sabados' and v_dia = 6))
+                                   and (pt.turno is null or v_turno is null or pt.turno = v_turno)) as o
+                from public.personas_tienda pt where pt.centro_id = c.id and pt.activo) x), '[]'::jsonb),
+    'avisos', motor.avisos_tienda_json(p_persona, p_ahora),
+    'tareas', motor.tareas_tienda_json(v_jornada, p_ahora),
+    -- Tarea 28: por dónde va el reparto, las peticiones (muestras y material) y si puede pedir material.
+    'reparto', motor.seguimiento_reparto_json(c.id, v_hoy, p_ahora),
+    'peticiones', motor.peticiones_tienda_json(c.id, p_ahora),
+    'pedir_material', coalesce((select (k.valor #>> '{}')::boolean from public.configuracion k
+                                 where k.clave = 'pedir_material' and k.centro_id = c.id), false),
+    -- Tarea 30: las incidencias de la tienda (abiertas y cerradas hoy) y qué opciones tiene.
+    'incidencias', (select coalesce(jsonb_agg(i.x order by i.n), '[]'::jsonb)
+                      from jsonb_array_elements(motor.incidencias_tienda_json(p_persona, p_ahora)) with ordinality i(x, n)
+                     -- T-0043: este aviso es solo para Administración.
+                     where i.x ->> 'opcion' is distinct from 'recogida_sin_stock'),
+    'opciones_incidencia', motor.opciones_incidencia_json(c.id),
+    -- Tarea 30b: «Envíos» (tiendas que reciben por envío) y cuántos quedan sin confirmar.
+    'envios', motor.envios_tienda_json(c.id, p_ahora),
+    'envios_sin_confirmar', motor.envios_sin_confirmar(c.id),
+    -- Tarea 30c: los pedidos de cliente para recoger en la tienda, con su estado.
+    'pedidos', motor.pedidos_de_tienda_json(c.id, p_ahora),
+    -- Tarea 31: lo atascado de la tienda, las ofertas de las demás («Las quiero»), lo que ha pedido y sus promociones
+    -- abiertas («Ya no queda»).
+    'atascados', v_atascados -> 'atascados',
+    'ofertas_atascados', v_atascados -> 'ofertas_atascados',
+    'atascados_pedidos', v_atascados -> 'atascados_pedidos',
+    'promociones', v_atascados -> 'promociones',
+    -- T-0021 · Tarea 49: si la tienda vende en la tablet («Nueva venta», «Mis ventas» y «Pendientes de entregar»).
+    'ventas_activas', motor.ventas_activas(c.id));
 end;
 $$;
-
-create function motor.api_opciones_entrega_extra() returns jsonb
-language plpgsql stable security definer set search_path to '' as $$
-declare v_error jsonb := motor.persona_actual();
-begin
-  if v_error is not null then return v_error; end if;
-  return motor.opciones_entrega_extra_de(now());
-end; $$;
-create function motor.api_crear_entrega_extra(p_id_cliente uuid, p_tienda uuid, p_lineas jsonb) returns jsonb
-language plpgsql security definer set search_path to '' as $$
-declare v_error jsonb := motor.persona_actual();
-begin
-  if v_error is not null then return v_error; end if;
-  return motor.crear_entrega_extra_de(auth.uid(), p_id_cliente, p_tienda, p_lineas, now());
-end; $$;
-create function public.opciones_entrega_extra() returns jsonb
-language sql stable set search_path to '' as $$ select motor.api_opciones_entrega_extra() $$;
-create function public.crear_entrega_extra(id_cliente uuid, tienda_id uuid, lineas jsonb) returns jsonb
-language sql set search_path to '' as $$ select motor.api_crear_entrega_extra(id_cliente, tienda_id, lineas) $$;
-
-revoke all on function motor.opciones_entrega_extra_de(timestamptz), motor.crear_entrega_extra_de(uuid, uuid, uuid, jsonb, timestamptz),
-  motor.api_opciones_entrega_extra(), motor.api_crear_entrega_extra(uuid, uuid, jsonb),
-  public.opciones_entrega_extra(), public.crear_entrega_extra(uuid, uuid, jsonb) from public, anon, authenticated;
-grant execute on function motor.api_opciones_entrega_extra(), motor.api_crear_entrega_extra(uuid, uuid, jsonb),
-  public.opciones_entrega_extra(), public.crear_entrega_extra(uuid, uuid, jsonb) to authenticated;

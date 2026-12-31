@@ -5,11 +5,11 @@
 
 import { excluidosDe, leerStockAlmacen } from "./app.ts";
 import type { Pestanas, ResultadoLectura } from "./google.ts";
-import type { Destino } from "./r1.ts";
+import type { Destino, TipoReparto } from "./r1.ts";
 import { prepararReparto, referencias, validarLineas, validarPeticiones } from "./lista.ts";
 import { type Cajas, listaPedido } from "./pedidos.ts";
 import { guardarCobertura } from "./r4.ts";
-import { marcarSinGranel, sinGranelEnvio } from "./sin_granel.ts";
+import { limiteAlmacen, marcarSinGranel, sinGranelEnvio } from "./sin_granel.ts";
 
 export interface Dependencias {
   rpc: <T = unknown>(nombre: string, args: Record<string, unknown>) => Promise<T>;
@@ -41,6 +41,10 @@ interface Contexto {
    * los lleva (GIPUZKOA para Donosti y Rentería); null si van en el reparto.
    */
   pedidos_tienda?: { id: string; cliente: string; destino_id: string; lineas: Cajas[]; envio_destino_id?: string | null }[];
+  /** Lo que aún no ha salido del almacén (R1c). Las reposiciones extra van dentro de `reparto` (T-0039). */
+  comprometido?: { reparto?: Cajas[]; envio?: Cajas[]; pedidos_tienda?: Cajas[]; pedidos_nacex?: Cajas[] };
+  /** El reparto y el envío aceptados hoy. */
+  repartos?: { envio?: { resultado?: { produccion?: { producto: string; formato?: string; pedido: number }[] } } | null };
   /** Tarea 30c: las tiendas que se pueden elegir en «Pedido de cliente» (también las que reciben por envío). */
   tiendas_pedido?: { id: string; codigo: string; nombre: string; va_en: "reparto" | "envio" }[];
 }
@@ -77,6 +81,19 @@ const pedidosDelEnvio = (ctx: Pick<Contexto, "pedidos_tienda">, destinos: Destin
   return (ctx.pedidos_tienda ?? []).filter((p) => !!p.envio_destino_id && enLista.has(p.envio_destino_id));
 };
 
+/**
+ * T-0039 · Las cajas del almacén que no están libres para un envío o una reposición extra. En el envío no cuenta el que
+ * se corrige: se vuelve a calcular entero; si ya estaba preparado, sus cajas vuelven (en negativo).
+ */
+function comprometidoPara(tipo: "envio" | "extra", ctx: Pick<Contexto, "comprometido" | "repartos">): Cajas[] {
+  const c = ctx.comprometido ?? {};
+  const otros = [...(c.reparto ?? []), ...(c.pedidos_tienda ?? []), ...(c.pedidos_nacex ?? [])];
+  if (tipo === "extra") return [...otros, ...(c.envio ?? [])];
+  if ((c.envio ?? []).length > 0) return otros;
+  const salidas = ctx.repartos?.envio?.resultado?.produccion ?? [];
+  return [...otros, ...salidas.map((x) => ({ producto: x.producto, formato: x.formato ?? "", cantidad: -x.pedido }))];
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** catalogo(): tiendas y referencias de PRINCIPAL, con su categoría. */
@@ -110,9 +127,10 @@ export async function catalogoDe(d: Dependencias, persona: string): Promise<Resp
   };
 }
 
-/** guardar_reparto(id_cliente, tipo, sale?, lineas, peticiones?): calcula y guarda el reparto o el envío. */
+/** guardar_reparto(id_cliente, tipo, sale?, lineas, peticiones?): calcula y guarda el reparto, el envío o la reposición extra. */
 export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo: Record<string, unknown>): Promise<Respuesta> {
-  const tipo = cuerpo.tipo === "envio" ? "envio" : cuerpo.tipo === "reparto" || cuerpo.tipo === undefined ? "reparto" : null;
+  const pedido = cuerpo.tipo ?? "reparto";
+  const tipo: TipoReparto | null = pedido === "reparto" || pedido === "envio" || pedido === "extra" ? pedido : null;
   const idCliente = typeof cuerpo.id_cliente === "string" && UUID.test(cuerpo.id_cliente) ? cuerpo.id_cliente : null;
   if (!tipo || !idCliente) return error("DATOS_NO_VALIDOS", "Faltan datos del reparto (tipo o id_cliente).");
   const sale = cuerpo.sale === "operario" || cuerpo.sale === "administracion" ? cuerpo.sale : null;
@@ -134,7 +152,7 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
   // T-0024 · parte B: con el ajuste del almacén en true, el stock de la app (sin leer la hoja).
   const lectura = await leerStockAlmacen(d.rpc, () => d.leer(ctx.config.sheets_documento_id, ctx.config.sheets_pestanas));
   const lecturaId = await d.rpc<string>("servidor_guardar_lectura", {
-    p_persona: persona, p_motivo: tipo, p_correcto: lectura.ok,
+    p_persona: persona, p_motivo: tipo === "envio" ? "envio" : "reparto", p_correcto: lectura.ok,
     p_error: lectura.ok ? null : `${lectura.codigo}: ${lectura.detalle}`,
     p_datos: lectura.ok ? lectura.datos : {},
   });
@@ -146,7 +164,8 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
   if (ambiguas.length > 0) {
     return error("CATALOGO_AMBIGUO", "Hay nombres repetidos en PRINCIPAL. Avisa a Administración.", { claves: ambiguas });
   }
-  const destinos = tiendasDe(ctx, tipo);
+  // T-0039: la reposición extra va a las tiendas del reparto (las de cerca); las demás reciben por envío.
+  const destinos = tiendasDe(ctx, tipo === "envio" ? "envio" : "reparto");
   // Un pedido para recoger en tienda activa el reparto: puede ir solo, sin productos. Los de las tiendas que
   // reciben por envío (Tarea 30c) van en el envío a su destino, pero no lo activan.
   const pedidosReparto = tipo === "reparto" ? pedidosDelReparto(ctx, destinos) : [];
@@ -154,16 +173,24 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
   const v = validarLineas(cuerpo.lineas, entradas, destinos, activanReparto);
   if (!v.ok) return error(v.codigo, v.mensaje, v.detalle);
   // En el envío, solo los pedidos de los destinos a los que va (Gipuzkoa, Durango o los dos).
-  const pedidos = tipo === "reparto" ? pedidosReparto
+  const pedidos = tipo !== "envio" ? pedidosReparto
     : pedidosDelEnvio(ctx, destinos.filter((x) => v.lineas.some((l) => l.destino_id === x.id)));
   const pv = validarPeticiones(cuerpo.peticiones, destinos);
   if (!pv.ok) return error("DATOS_NO_VALIDOS", pv.mensaje, pv.detalle);
 
+  if (tipo === "extra" && new Set([...v.lineas, ...pv.peticiones].map((l) => l.destino_id)).size > 1) {
+    return error("DATOS_NO_VALIDOS", "Una reposición extra va a una sola tienda. Haz una para cada tienda.");
+  }
+
+  // T-0039: en el envío y en la reposición extra, con el stock de la app, no se cuenta con lo que ya está comprometido.
+  const conLimite = tipo !== "reparto" && lectura.datos.origen === "app";
+  const comprometido = conLimite ? comprometidoPara(tipo, ctx) : [];
   const { texto, r } = prepararReparto({
     tipo, hoy: { dia: ctx.dia, mes: ctx.mes }, sale, lineas: v.lineas, destinos, peticiones: pv.peticiones,
     // R1c (v1.58, Tarea 29d): «Calcular» usa la cifra de almacén de la hoja leída ahora, tal cual. Sin sumar lo
     // producido ni restar lo salido desde el recuento, y sin apartar lo de otro reparto, envío o pedido.
     entradas,
+    apartadoReparto: comprometido.map((c) => ({ producto: c.producto, formato: c.formato, pedido: c.cantidad })),
     permitirVacio: activanReparto,
   });
   // R1e: lo que hay que hacer sin granel se resuelve en la producción (quitarlo o de otra tienda). De otra tienda, solo
@@ -177,18 +204,23 @@ export async function guardarRepartoDe(d: Dependencias, persona: string, cuerpo:
   }
   // R1e en el envío: lo que hay que hacer sin granel no se guarda; la pantalla
   // ofrece «Dejarlo en N» o «Quitarlo» y vuelve a calcular.
-  if (tipo === "envio") {
-    const sinGranel = sinGranelEnvio(r.produccion, r.bolsas, lectura.datos, destinos);
+  // T-0039: con el stock de la app, tampoco lo que pasa del máximo (cajas hechas + las que salen del granel).
+  if (tipo !== "reparto") {
+    const sinGranel = conLimite ? limiteAlmacen(r.bolsas, lectura.datos, destinos, comprometido)
+      : sinGranelEnvio(r.produccion, r.bolsas, lectura.datos, destinos);
     if (sinGranel.length > 0) {
       return error("SIN_GRANEL", sinGranel.map((x) => x.mensaje).join("\n"), { referencias: sinGranel });
     }
   }
 
-  const guardado = await d.rpc<Respuesta>("servidor_guardar_reparto", {
-    p_persona: persona, p_jornada: ctx.jornada_id, p_tipo: tipo, p_texto: texto, p_huella: await d.huella(tipo, texto),
-    p_fecha_texto: ctx.fecha, p_sale: r.sale, p_lectura: lecturaId, p_lineas: r.lineas,
-    p_produccion: produccion, p_bolsas: r.bolsas, p_aceptado: true,
-  });
+  const comun = {
+    p_persona: persona, p_jornada: ctx.jornada_id, p_texto: texto, p_huella: await d.huella(tipo, texto),
+    p_fecha_texto: ctx.fecha, p_lectura: lecturaId, p_lineas: r.lineas, p_produccion: produccion, p_bolsas: r.bolsas,
+  };
+  // T-0039: la reposición extra es siempre una nueva (no sustituye a la anterior): puede haber varias el mismo día.
+  const guardado = tipo === "extra"
+    ? await d.rpc<Respuesta>("servidor_guardar_reposicion_extra", { ...comun, p_id_cliente: idCliente })
+    : await d.rpc<Respuesta>("servidor_guardar_reparto", { ...comun, p_tipo: tipo, p_sale: r.sale, p_aceptado: true });
   if (guardado.error) return guardado;
 
   // Peticiones especiales (R1d): en la bolsa de su tienda, sin tocar producción

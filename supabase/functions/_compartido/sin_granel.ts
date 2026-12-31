@@ -11,6 +11,8 @@
 import type { DatosHoja } from "./hoja.ts";
 import type { Bolsa, Destino, ElementoProduccion } from "./r1.ts";
 import { centesimas, norm } from "./normalizar.ts";
+import type { Cajas } from "./pedidos.ts";
+import { gramosFormato, repartirGranel } from "./r3.ts";
 
 /** Cajas de una tienda según su columna de PRINCIPAL (por su código o sus alias); null si no la hay. */
 function cajasEnTienda(tiendas: Record<string, string> | undefined, d: Destino & { codigo?: string }): number | null {
@@ -92,4 +94,65 @@ export function sinGranelEnvio(
                pedido: p.pedido, hay, mensaje };
     })
   );
+}
+
+/**
+ * T-0039 (propietario, 31/12/2026) · Lo máximo que se puede llevar en un envío o una reposición extra, con el stock de
+ * la app. No pasan por otra tienda: solo cuentan las cajas hechas del almacén y las que salen del granel, sin lo que ya
+ * está comprometido (reparto, envío, pedidos). El granel de un producto se cuenta una sola vez, aunque sirva para varios
+ * formatos (si no llega, se reparte entre ellos como en la producción de stock, `repartirGranel`). Lo que se vende por
+ * unidad no se hace: como mucho, las que hay. Da una línea por cada referencia que pide más de lo que se puede.
+ * Las cajas se las llevan los primeros destinos, en su orden.
+ */
+export function limiteAlmacen(
+  bolsas: Bolsa[], datos: Pick<DatosHoja, "productos">, destinos: Destino[], comprometido: Cajas[],
+): SinGranelEnvio[] {
+  const apartadas = new Map<string, number>();
+  for (const c of comprometido) {
+    const k = norm(c.producto + c.formato);
+    apartadas.set(k, (apartadas.get(k) ?? 0) + c.cantidad);
+  }
+  const fuera: SinGranelEnvio[] = [];
+  for (const p of datos.productos) {
+    const suyas = destinos.flatMap((d) =>
+      (bolsas.find((b) => b.destino_id === d.id)?.items ?? []).filter((i) => norm(i.producto) === norm(p.nombre))
+        .map((i) => ({ d, i })));
+    if (suyas.length === 0) continue;
+    const formatos = p.formatos.map((f) => {
+      const hay = Math.max(0, Math.floor((centesimas(f.almacen) ?? 0) / 100));
+      const apartado = apartadas.get(norm(p.nombre + f.formato)) ?? 0;
+      const pedido = suyas.filter((x) => norm(x.i.formato) === norm(f.formato)).reduce((s, x) => s + x.i.cantidad, 0);
+      const hechas = Math.max(0, hay - apartado);
+      return { formato: f.formato, gramos: gramosFormato(f.formato), hay, apartado, hechas, faltan: Math.max(0, pedido - hechas) };
+    });
+    // Lo comprometido que aún no está hecho también gasta granel.
+    const granel = Math.max(0, centesimas(p.granel) ?? 0)
+      - formatos.reduce((s, f) => s + Math.max(0, f.apartado - f.hay) * (f.gramos ?? 0), 0);
+    const seHacen = formatos.filter((f) => f.gramos !== null && f.faltan > 0);
+    const salen = repartirGranel(seHacen.map((f) => ({ cajas: f.faltan, gramos: f.gramos! })), Math.max(0, granel));
+    const queda = new Map(formatos.map((f) =>
+      [norm(f.formato), { hechas: f.hechas, porHacer: seHacen.includes(f) ? salen[seHacen.indexOf(f)] : 0,
+                          apartadas: Math.min(f.hay, Math.max(0, f.apartado)), seHace: f.gramos !== null }]));
+    for (const { d, i } of suyas) {
+      const q = queda.get(norm(i.formato));
+      if (!q) continue;
+      const hechas = Math.min(q.hechas, i.cantidad);
+      const porHacer = Math.min(q.porHacer, i.cantidad - hechas);
+      q.hechas -= hechas;
+      q.porHacer -= porHacer;
+      const hay = hechas + porHacer;
+      if (hay === i.cantidad) continue;
+      const ref = `${i.producto}${i.formato ? " " + i.formato : ""}`;
+      const aparte = q.apartadas > 0 ? ` (en el almacén hay ${q.apartadas} más, para lo que ya está pedido)` : "";
+      const partes = [hechas > 0 ? `${hechas} ${hechas === 1 ? "hecha" : "hechas"}` : "", porHacer > 0 ? `${porHacer} por hacer` : ""]
+        .filter((x) => x !== "").join(" y ");
+      fuera.push({
+        destino_id: d.id, destino: d.nombre, producto: i.producto, formato: i.formato, pedido: i.cantidad, hay,
+        mensaje: hay > 0
+          ? `${ref}: pides ${i.cantidad} y puedes llevar ${hay}: ${partes}${aparte}.`
+          : `${ref}: pides ${i.cantidad} y ahora no puedes llevar ninguna: no hay cajas${q.seHace ? " ni granel para hacerlas" : ""}${aparte}.`,
+      });
+    }
+  }
+  return fuera;
 }

@@ -5,7 +5,7 @@
 // pegarlo. Código puro: sin red ni base de datos.
 
 import type { DatosHoja } from "./hoja.ts";
-import { analizarReparto, catalogo, type Destino, type EntradaCatalogo, type ResultadoR1 } from "./r1.ts";
+import { analizarReparto, catalogo, type Destino, type EntradaCatalogo, type ResultadoR1, type TipoReparto } from "./r1.ts";
 import { norm } from "./normalizar.ts";
 
 export interface Referencia {
@@ -143,6 +143,8 @@ export function validarPeticiones(
   return { ok: true, peticiones: lista.map(({ destino_id, texto }) => ({ destino_id, texto })) };
 }
 
+const CABECERA: Record<TipoReparto, string> = { reparto: "REPARTO", envio: "ENVÍO", extra: "REPOSICIÓN EXTRA" };
+
 const dosCifras = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -151,14 +153,14 @@ const dosCifras = (n: number) => String(n).padStart(2, "0");
  * (R1d), con las peticiones separadas por «; ».
  */
 export function textoWhatsapp(
-  tipo: "reparto" | "envio",
+  tipo: TipoReparto,
   hoy: { dia: number; mes: number },
   sale: "operario" | "administracion" | null,
   lineas: LineaLista[],
   destinos: Destino[],
   peticiones: Peticion[] = [],
 ): string {
-  const t: string[] = [`${tipo === "reparto" ? "REPARTO" : "ENVÍO"} ${dosCifras(hoy.dia)}/${dosCifras(hoy.mes)}`];
+  const t: string[] = [`${CABECERA[tipo]} ${dosCifras(hoy.dia)}/${dosCifras(hoy.mes)}`];
   if (tipo === "reparto") t.push(`SALE: ${sale === "operario" ? "ALMACÉN" : "YO"}`);
   for (const d of destinos) {
     const suyas = lineas.filter((l) => l.destino_id === d.id);
@@ -173,7 +175,7 @@ export function textoWhatsapp(
 
 /** Texto y cálculo R1 de una lista ya validada. */
 export function prepararReparto(op: {
-  tipo: "reparto" | "envio";
+  tipo: TipoReparto;
   hoy: { dia: number; mes: number };
   sale: "operario" | "administracion" | null;
   lineas: LineaLista[];

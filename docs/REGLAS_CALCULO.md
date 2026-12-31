@@ -298,6 +298,23 @@ Quien prepara el reparto no mira el almacén: **de dónde sale cada cosa lo deci
 | E-06 | Tras `SIN_GRANEL`, el mismo `id_cliente` con «Dejarlo en 3» | Se guarda normal |
 | E-07 | El reparto (no el envío) sin granel | Sin cambios: va a la producción (R1e-06) |
 
+**Lo máximo que se puede llevar** (T-0039; propietario, 31/12/2026), en el envío y en la reposición extra, con el stock de la app (`limiteAlmacen`, `sin_granel.ts`). Con la hoja, sigue lo de arriba. No pasan por otra tienda, así que solo cuentan el almacén y el granel:
+1. **Hechas y libres** (por formato) = almacén − comprometido, nunca menos de 0. Comprometido: lo del reparto, el envío, las reposiciones extra y los pedidos de cliente que aún no ha salido. Al corregir un envío, el suyo de antes no cuenta (y si ya estaba preparado, sus cajas vuelven).
+2. **Granel libre** (por producto) = granel − los gramos de las cajas comprometidas que aún no están hechas.
+3. **Por hacer** = las cajas que faltan y salen de ese granel. Si no llega para todos los formatos, se reparte como en la producción para el stock (§3.4.1).
+4. **Máximo** = hechas y libres + por hacer. Lo que se vende por unidad no se hace: el máximo son las que hay.
+5. Si se pide más, no se guarda nada: `SIN_GRANEL`, con el máximo en `hay`. Con dos destinos, las cajas se las llevan los primeros.
+
+| Caso (`reparto_lista_test.ts`) | Datos | Resultado |
+| --- | --- | --- |
+| Poco granel | 10 de 4 gr; 3 hechas y 12 g | Máximo 6: 3 hechas y 3 por hacer |
+| Dos formatos | 5 de 4 gr y 2 de 10 gr; 0 hechas y 20 g | Máximo 2 de 4 gr y 1 de 10 gr |
+| Comprometido | 9 de 4 gr; 5 hechas y 40 g; el reparto lleva 7 | Máximo 8: el reparto se lleva las 5 y 8 g |
+| Por unidad | 5 Trankinat; hay 2 | Máximo 2 |
+| Envío a dos destinos | Gipuzkoa 4 y Durango 4; 3 hechas y 12 g | Gipuzkoa 4; Durango, máximo 2 |
+| Corregir un envío | El mismo de 6, sin preparar o ya preparado | Se guarda; no hay que hacer ninguna más |
+| Reparto de la mañana | 10 de 4 gr; 3 hechas y 12 g | Igual que antes: se guarda, faltan 7 |
+
 ## 3. R3 — Stock del almacén (+35 %)
 
 ### 3.1 Fórmula (§5 R3, sin cambios)
@@ -675,18 +692,19 @@ Igual que el reparto. Solo en tiendas con ventas en la tablet. Los de Nacex no c
 | SQL 71 | Bilbao marca que falta el pedido (1 Kush) | Kush 0; lo demás entra |
 | SQL 71 | Pedido de Donosti (2 Kush) en el envío; Rentería lo confirma y Donosti lo vende | De camino 2; stock 2; 0 |
 
-### 7.13 Entrega extra a una tienda el mismo día (T-0039; propietario, 30/12/2026)
+### 7.13 Reposición extra a una tienda el mismo día (T-0039; propietario, 30 y 31/12/2026)
 
-Se cuenta como un envío, pero el mismo día y a cualquier tienda.
+Se cuenta como la bolsa del reparto. El máximo que se puede pedir está en §2.11.
 
-1. **Creada y sin preparar:** no mueve nada. Sus cajas cuentan como comprometidas, junto a las del reparto.
-2. **Preparada** (tarea terminada): almacén −lo metido y de camino +lo metido a esa tienda (Donosti y Rentería, GIPUZKOA), hasta que la tienda la confirma, 7 días como mucho.
-3. **Confirmada en «Envíos»:** tienda + lo enviado − lo que falta + lo que llega de más (movimiento «reparto»), y deja de ir de camino. Solo en tiendas con ventas en la tablet.
-4. **Cancelada o sin preparar ese día:** no mueve nada.
+1. **Pedida y sin preparar:** no mueve nada. Sus cajas cuentan como comprometidas, junto a las del reparto.
+2. **Cajas que faltaban, hechas:** almacén + cajas, granel − gramos, como cualquier producción.
+3. **Preparada** (tarea terminada): almacén − lo metido y de camino + lo metido a esa tienda, hasta que la apunta o recuenta esa línea, 7 días como mucho.
+4. **Apuntada en «Reposición extra»:** tienda + lo enviado − lo que falta + lo que llega de más (movimiento «reparto»). Solo en tiendas con ventas en la tablet.
+5. **Cancelada o sin preparar ese día:** no mueve nada.
 
 | Caso | Situación | Esperado |
 |---|---|---|
-| SQL 72 | 3 Kush y 2 Amnesia a Basauri (tiene 1 Kush); almacén 20 y 20; preparada | Almacén 17 y 18; de camino 3 y 2; tienda igual |
-| SQL 72 | Basauri marca «Todo bien» | Kush 1 → 4, Amnesia 0 → 2; de camino 0 |
-| SQL 72 | Otra el mismo día: 2 Kush y 1 Haze; llega 1 Kush y 1 Amnesia de más | Kush 4 → 5, Haze 0 → 1, Amnesia 2 → 3; incidencia a Administración |
-| SQL 72 | 2 Kush a Rentería y 4 a Durango, confirmadas el mismo día | Gipuzkoa 0 → 2, Durango 0 → 4 |
+| SQL 72 | 5 Kush 4g (3 hechas) y 2 Amnesia a Basauri; 100 g de Kush y 20 Amnesia; preparada | Granel 92 g; almacén 0 y 18; de camino 5 y 2; tienda igual |
+| SQL 72 | Basauri marca «todo bien» | Kush 1 → 6, Amnesia 0 → 2; de camino 0 |
+| SQL 72 | Otras dos el mismo día. De una (2 Kush) llega 1 y 1 Amnesia de más | Kush 6 → 7, Amnesia 2 → 3; incidencia a Administración; la otra sigue de camino |
+| SQL 72 | Preparada con la tienda ya cerrada | Le sale al día siguiente |
