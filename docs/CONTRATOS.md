@@ -1,6 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.53 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.54 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.54 (T-0040) — sin cambios obligatorios para Lovable.** 🧪 = solo en pruebas. El pedido de cliente que se deja en una tienda entra en su stock, como el reparto (decisión del propietario, 30/12/2026). Ninguna función cambia de forma.
+> 1. **Operario y panel: nada.** Las cajas del pedido cuentan como «de camino» desde que sale del almacén, también para la producción para el stock y el reparto.
+> 2. **Tablet, reposición y «Envíos» (§9.12, §9.21): nada.** Al pulsar «todo bien», el pedido suma al stock con lo demás. Si la tienda marca que falta (`pedido:…` en `faltan`), no suma.
+> 3. **Tablet, recogida del cliente: nada.** La tienda lo vende en «Nueva venta», como cualquier venta, y ahí resta.
+> 4. **Tablet, recuento (§9.28), recomendado:** un aviso fijo encima de la lista: **«Cuenta también los pedidos de cliente que estén sin recoger.»**. Ya son stock de la tienda; si no se cuentan, saldrán como que faltan.
 
 > **Cambios en 1.53 (T-0045) — para Lovable (agente de pantallas de tienda).** 🧪 = solo en pruebas. Un regalo también se puede marcar «Se lo lleva otro día», como una caja (decisión del propietario, 31/12/2026).
 > 1. **«Nueva venta»:** enseñar **«Se lo lleva otro día»** también en el regalo. Al marcarlo, la línea va con **`pendiente: true`**: `{ tipo: "regalo", producto_id, formato_id, cantidad, pendiente: true }`, en `precio_venta`, en `vender` y en la venta correcta de `pedir_anulacion`. Vale para toda la `cantidad`. Pide el nombre del **`cliente`**, igual que con una caja (`hay_pendientes: true`). Sin marcar, como hasta ahora.
@@ -1836,6 +1842,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **Administración** puede leer las tablas `recuentos_tienda` y `recuento_tienda_lineas`; `cierres_caja` lleva además `tarjeta`, `coincide` y `motivo` (null en los cierres apuntados a mano), y **`cierres_caja()` (§9.17) los trae** en cada cierre (respuesta del propietario a la duda 2 del PR #59). En las franquicias con ventas activas, `efectivo` y `glovo` ya no van vacíos: son los de la app.
 
 **Lo que entra y sale del stock de la tienda** (T-0026, segunda parte; coordinador, 23/12/2026; solo con ventas en la tablet en esa tienda):
+- **Pedidos de cliente que se dejan en la tienda** (T-0040 🧪, propietario, 30/12/2026): entran en su stock al apuntar la reposición o confirmar el envío, con lo demás; si se marca que falta el pedido, no entra. Hasta que el cliente lo recoge, se cuentan en el recuento. Al recogerlo, se vende como cualquier venta.
 - **Entra:** lo recibido al apuntar la reposición de la bolsa del reparto (`apuntar_reposicion`, §9.12) o al confirmar un envío (`confirmar_envio`, §9.21): lo enviado − lo que falta + lo que llega de más. No hay otro botón de entradas.
 - **Sale:** las ventas y los regalos (§9.27), lo retirado (§9.29) y las cajas que el reparto se lleva a otra tienda («Avisa a…», al apuntar la reposición la tienda que las recibe).
 - **Atascados** (§9.23; T-0035 y T-0043 🧪, propietario, 30 y 31/12/2026):
