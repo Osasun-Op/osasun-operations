@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.06 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.07 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77, que se fusiona con el «sí» del propietario a ese PR. La T-0045 está fusionada (PR #76). Solo en pruebas; producción espera.
+T-0039 (entrega extra a una tienda el mismo día), en el PR #78, que se fusiona con el «sí» del propietario a ese PR. La T-0040 está fusionada (PR #77). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0040 (PR #77; solo en pruebas, producción espera): el pedido de cliente para una tienda entra en su stock
+## 7.0 T-0039 (PR #78; solo en pruebas, producción espera): entrega extra a una tienda el mismo día
+
+**Encargo (decisión del propietario, 30/12/2026):** poder hacer una entrega extra a una tienda el mismo día, desde el panel o desde la pantalla del operario, con el mismo camino que el reparto y con «Falta o sobra algo». Varias el mismo día. Caso real: el 28/12, Portugalete y Durango recibieron cajas por la tarde y se sumaron a mano.
+
+**Lo hecho:**
+1. **Migración `20261231200000_entrega_extra`:** la entrega extra es un `repartos.tipo = 'extra'` (de estos puede haber varios al día) con su tarea de bolsas, `entrega_extra:<id_cliente>`, urgente. Funciones nuevas: `opciones_entrega_extra` y `crear_entrega_extra` (CONTRATOS §3.25).
+2. **Lo que reutiliza:** la pantalla de bolsas del operario, «Envíos» y `confirmar_envio` en la tablet, y la misma pieza de la T-0040 para sumar al stock (`motor.recibir_envio_stock`).
+3. **`bolsas_tienda.extra`:** la bolsa del reparto y el envío siguen siendo uno por tienda y día; las entregas extra van aparte y no los tocan.
+4. **Dónde se cuentan:** en lo de camino, en las salidas del almacén y en lo comprometido (con el reparto).
+5. **Pruebas:** la 72 es nueva (26 comprobaciones, de principio a fin).
+
+---
+
+## 7.0 T-0040 (fusionada en el PR #77; solo en pruebas, producción espera): el pedido de cliente para una tienda entra en su stock
 
 **Encargo (decisión del propietario, 30/12/2026):** un pedido de cliente que se deja en una tienda entra en su stock igual que el reparto: (1) al salir del almacén, de camino; (2) cuando la tienda lo recibe, suma; (3) cuando el cliente lo recoge, la tienda lo vende y resta.
 
@@ -1512,3 +1525,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.04 | 31/12/2026 | T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75. La T-0033 está fusionada (PR #74). |
 | 2.05 | 31/12/2026 | T-0045 (un regalo pendiente de entregar), en el PR #76. La T-0035 y la T-0043 están fusionadas (PR #75). |
 | 2.06 | 31/12/2026 | T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77. La T-0045 está fusionada (PR #76). |
+| 2.07 | 31/12/2026 | T-0039 (entrega extra a una tienda el mismo día), en el PR #78. La T-0040 está fusionada (PR #77). |

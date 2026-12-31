@@ -1,6 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.54 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.55 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.55 (T-0039) — para Lovable (operario, tablet y panel).** 🧪 = solo en pruebas. Entrega extra a una tienda el mismo día, con el mismo camino que el reparto (decisión del propietario, 30/12/2026). Una tienda puede tener varias el mismo día.
+> 1. **Operario y panel: botón «Entrega extra» (§3.25).** Se elige la tienda y las cajas, con **`opciones_entrega_extra()`**, y se guarda con **`crear_entrega_extra({ id_cliente, tienda_id, lineas })`**.
+> 2. **Operario, prepararla: nada.** Le sale como tarea urgente de bolsas (`contenido: "bolsas"`) y usa la pantalla de siempre. Cada caja trae `bolsa: "Entrega extra"`.
+> 3. **Tablet, recibirla: funciona sin tocar nada.** Sale en «Envíos» (§9.21), en cualquier tienda y el mismo día, con «Todo bien» y «Falta o sobra algo». **Recomendado:** cada elemento de `envios` trae **`tipo`**, `"envio"` o `"extra"`; con `"extra"`, titular «Entrega extra del…» en vez de «Envío del…».
+> 4. **Panel, resumen de la tienda (§9.24), recomendado:** enseñar el bloque «Envíos» también cuando `envios` traiga algo, aunque `va_en` sea `"reparto"`: así se ve la entrega extra sin confirmar de una tienda del reparto.
 
 > **Cambios en 1.54 (T-0040) — sin cambios obligatorios para Lovable.** 🧪 = solo en pruebas. El pedido de cliente que se deja en una tienda entra en su stock, como el reparto (decisión del propietario, 30/12/2026). Ninguna función cambia de forma.
 > 1. **Operario y panel: nada.** Las cajas del pedido cuentan como «de camino» desde que sale del almacén, también para la producción para el stock y el reparto.
@@ -432,6 +438,7 @@
 | `cierre` · `cierres_recientes` | BD | — | ✔ | ✅ Tarea 4 |
 | `catalogo_productos` · `guardar_categoria` · `guardar_formato` · `guardar_producto` · `guardar_pack` | BD | — | ✔ | 🧪 T-0020 · Tarea 48 (§4.6); cajas de producto fijo, T-0022 · Tarea 51; «Se pesa a granel», T-0023 · parte A; «Se fabrica con materias primas», T-0032 |
 | `recuento_almacen` · `guardar_recuento_almacen` | BD | ✔ (con `stock_almacen_activo`) | — | 🧪 T-0023 · parte A (§3.23) |
+| `opciones_entrega_extra` · `crear_entrega_extra` | BD | ✔ | ✔ | 🧪 T-0039 (§3.25) |
 | `materias_primas` · `guardar_materia_prima` · `ultimo_recuento_almacen` | BD | — | ✔ | 🧪 T-0023 · parte A (§4.7) |
 | `generar_jornada` · `generar_cierre` · `enviar_correo` | Internas | — | — | ✅ |
 
@@ -929,6 +936,22 @@ Decisiones del propietario del 22/12/2026. **Solo con `stock_almacen_activo` en 
   - Errores: `NO_ENCONTRADO` «Esa referencia no existe.»; `DATOS_NO_VALIDOS` «Estas cajas son de un producto: no hay que elegir variedades.».
 - **`terminar_elemento_con_variedades({ elemento_id, variedades: [{ producto_id, cajas }] })`**: una o varias, con sus cajas (0 = no usada), que **suman `cajas`**. Cada variedad suma sus cajas y resta su granel. **Salida:** la de `terminar_elemento` (§3.5). Si ya está hecha, devuelve lo mismo.
   - Errores (`DATOS_NO_VALIDOS`): «Di qué variedades has usado y cuántas cajas de cada una.», «Cada variedad lleva un producto de la lista y sus cajas.», «Hay variedades repetidas.», «Las cajas de las variedades tienen que sumar N.» (con `cajas`). Además, los de `terminar_elemento`.
+
+### 3.25 «Entrega extra»: `opciones_entrega_extra()` · `crear_entrega_extra(id_cliente, tienda_id, lineas)` 🧪 (T-0039)
+Una entrega a una tienda el mismo día, fuera de la bolsa del reparto (decisión del propietario, 30/12/2026). La crean **el operario y Administración**; una tienda no (`NO_AUTORIZADO`). Puede haber varias el mismo día, también a la misma tienda.
+- **`opciones_entrega_extra()`** →
+```
+{ tiendas: [ { tienda_id, tienda } ],
+  productos: [ { producto_id, formato_id, texto, categoria, en_almacen } ] }
+```
+  - `texto`: «Lemoncello 4 gr». `en_almacen`: las cajas que hay según la app, o `null` si no se sabe (sin recuento o con el stock en la hoja).
+- **`crear_entrega_extra({ id_cliente, tienda_id, lineas: [{ producto_id, formato_id, cantidad }] })`**: cajas de 1 a 99, cada producto y formato una sola vez.
+  - **Salida:** `{ tarea_id, tarea, avisos, ya_creada }`. Al operario le llega además `tarea_activa`, como al terminar una tarea. Reintentar con el mismo `id_cliente` devuelve la misma con `ya_creada: true`.
+  - `avisos`: frases para enseñar si pides más de lo que hay («De Lemoncello 4 gr hay 2 en el almacén según la app y pides 3.»). La entrega se crea igual.
+  - **Errores:** `DATOS_NO_VALIDOS` («Elige una tienda.», «Elige al menos un producto.», «Elige los productos de la lista.», «Cuántas cajas de …: de 1 a 99.», «Cada producto, una sola vez: ….»); `SIN_JORNADA` «Hoy el almacén no trabaja: no se puede preparar una entrega extra.»; `TURNOS_CERRADOS` «El almacén ya ha terminado por hoy: no se puede preparar una entrega extra.».
+- **La tarea:** «Prepara la entrega extra para [tienda]», urgente, con `contenido: "bolsas"`. Le sale al operario en cuanto termina lo que está haciendo. Si las bolsas del reparto están sin terminar y ya tocan, van antes. Se marca con `marcar_cajas` (§3.5) y se termina sola al meter la última. Si no hay alguna caja, se termina con motivo (`terminar_tarea`, §3.3) y va solo lo que se ha metido.
+- **Después:** las cajas metidas salen del almacén y van de camino hasta que la tienda las confirma en «Envíos» (§9.21), 7 días como mucho.
+- **Para anularla:** Administración cancela la tarea (`cancelar_tarea`, §4.2) antes de que esté preparada. Si no se prepara ese día, no pasa al siguiente.
 
 ## 4. Administración ✅ (Tarea 4)
 
@@ -1535,10 +1558,11 @@ Botón «Incidencia» de la tableta, en cualquier momento (`ESTADO_DEL_SISTEMA.m
 ### 9.21 «Envíos»: `tienda_hoy().envios` · `confirmar_envio(envio_id, faltan?, nota?, llegado?, de_mas?)` 🧪 (Tarea 30b; Tarea 39)
 Para las tiendas que **reciben por envío** en lugar de bolsa del reparto (configuración `recibe_envio` por tienda: hoy **Rentería**, que recibe el envío a Gipuzkoa entero y lo reparte con Donosti, y **Durango**, con el suyo; decisión del propietario, 03/11/2026). Para ellas no hay «Recibe la bolsa» ni reposición. **A Eder no le sale nada nuevo:** se usa lo que ya marca al preparar el envío.
 - **Cuándo sale:** desde el **día siguiente** a prepararlo, es decir, cuando el operario termina «Prepara el envío aprobado» (todo metido en la caja), entre semana por la tarde o el viernes por la mañana, **vaya quien vaya al reparto** (propietario, 03/11/2026). **No es una tarea con hora:** sigue en `envios` hasta que se confirma; **al confirmarlo desaparece en el momento**. Se miran los envíos de la última semana sin confirmar.
+- **Entregas extra** (T-0039 🧪, §3.25): salen aquí **en cualquier tienda** y **el mismo día**, en cuanto el operario termina de prepararlas. Cada una es un envío aparte, con `tipo: "extra"` y `destino` la tienda; se confirman igual. Su incidencia dice «Entrega extra del 28/12. Falta: …», con `opcion: "falta_envio"`.
 - **`tienda_hoy().envios`:** los que quedan por confirmar, los más antiguos primero:
 ```json
 [ {
-  "id": "…", "reparto_id": "…", "fecha": "2026-12-16", "preparado": "17:00", "destino": "Gipuzkoa (envío a Rentería)",
+  "id": "…", "reparto_id": "…", "fecha": "2026-12-16", "preparado": "17:00", "destino": "Gipuzkoa (envío a Rentería)", "tipo": "envio",
   "productos": [ { "clave": "producto:V2|4g", "producto": "V2", "formato": "4g", "cantidad": 3 } ],
   "peticiones": [ { "clave": "peticion:Donosti · Muestra: V2", "texto": "Donosti · Muestra: V2" } ],
   "pedidos": []
@@ -1842,6 +1866,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **Administración** puede leer las tablas `recuentos_tienda` y `recuento_tienda_lineas`; `cierres_caja` lleva además `tarjeta`, `coincide` y `motivo` (null en los cierres apuntados a mano), y **`cierres_caja()` (§9.17) los trae** en cada cierre (respuesta del propietario a la duda 2 del PR #59). En las franquicias con ventas activas, `efectivo` y `glovo` ya no van vacíos: son los de la app.
 
 **Lo que entra y sale del stock de la tienda** (T-0026, segunda parte; coordinador, 23/12/2026; solo con ventas en la tablet en esa tienda):
+- **Entregas extra** (T-0039 🧪, propietario, 30/12/2026): entran al confirmarlas en «Envíos» (§9.21), como un envío.
 - **Pedidos de cliente que se dejan en la tienda** (T-0040 🧪, propietario, 30/12/2026): entran en su stock al apuntar la reposición o confirmar el envío, con lo demás; si se marca que falta el pedido, no entra. Hasta que el cliente lo recoge, se cuentan en el recuento. Al recogerlo, se vende como cualquier venta.
 - **Entra:** lo recibido al apuntar la reposición de la bolsa del reparto (`apuntar_reposicion`, §9.12) o al confirmar un envío (`confirmar_envio`, §9.21): lo enviado − lo que falta + lo que llega de más. No hay otro botón de entradas.
 - **Sale:** las ventas y los regalos (§9.27), lo retirado (§9.29) y las cajas que el reparto se lleva a otra tienda («Avisa a…», al apuntar la reposición la tienda que las recibe).
