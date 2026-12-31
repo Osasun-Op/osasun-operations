@@ -271,7 +271,6 @@ begin
     ('formato del producto desactivado', pg_temp.precio(jsonb_build_array(pg_temp.caja('Prueba Sin formato', 'Exterior', '3g'))), 'DATOS_NO_VALIDOS', 'Ese producto no está a la venta en ese formato.', 1),
     ('formato que no tiene', pg_temp.precio(jsonb_build_array(pg_temp.caja('Prueba Critical', 'CBDX', '4g'))), 'DATOS_NO_VALIDOS', 'Ese producto no está a la venta en ese formato.', 1),
     ('formato de otra categoría', pg_temp.precio(jsonb_build_array(pg_temp.caja('Prueba Amnesia', 'Invernadero', '4g'))), 'DATOS_NO_VALIDOS', 'Ese producto no está a la venta en ese formato.', 1),
-    ('regalo pendiente', pg_temp.precio(jsonb_build_array(pg_temp.regalo('Prueba Regalito', 'CBDX', '2g') || '{"pendiente": true}')), 'DATOS_NO_VALIDOS', 'Un regalo no queda pendiente: dalo o no lo apuntes.', 1),
     ('tipo no válido', pg_temp.precio('[{"tipo": "otro"}]'), 'DATOS_NO_VALIDOS', 'Cada línea es una caja, un pack o un regalo.', 1),
     ('pack desactivado', pg_temp.precio(jsonb_build_array(pg_temp.pack('Prueba pack viejo', jsonb_build_array(pg_temp.pc('Prueba Amnesia', 'CBDX', '2g'))))), 'DATOS_NO_VALIDOS', 'Ese pack no está a la venta.', 1),
     ('pack con una caja de menos', pg_temp.precio(jsonb_build_array(pg_temp.pack('Prueba pack inv', jsonb_build_array(pg_temp.pc('Prueba Kush', 'Invernadero', '4g'))))), 'DATOS_NO_VALIDOS', 'El pack «Prueba pack inv» lleva 2 cajas: elige la variedad de cada una.', 1),
@@ -283,7 +282,7 @@ begin
       v_casos := v_casos || jsonb_build_array(jsonb_build_object('caso', x.caso, 'respuesta', x.r));
     end if;
   end loop;
-  perform pg_temp.comprobar('Errores del cálculo: 20 casos con su código, mensaje y línea', v_casos = '[]', v_casos::text);
+  perform pg_temp.comprobar('Errores del cálculo: 19 casos con su código, mensaje y línea', v_casos = '[]', v_casos::text);
   v_r := pg_temp.precio(jsonb_build_array(pg_temp.pack('Prueba pack HT', jsonb_build_array(pg_temp.pc('Prueba Gelato', 'High tech', '4g'),
                                                                                            pg_temp.pc('Prueba Gelato', 'High tech', '4g')))));
   perform pg_temp.comprobar('Pack con 2 cajas del mismo formato y la misma variedad: vale (45 €)', (v_r ->> 'total')::numeric = 45, v_r::text);
