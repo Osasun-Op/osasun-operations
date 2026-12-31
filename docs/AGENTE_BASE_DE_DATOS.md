@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.06 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.07 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,25 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77, que se fusiona con el «sí» del propietario a ese PR. La T-0045 está fusionada (PR #76). Solo en pruebas; producción espera.
+T-0039 (reposición extra a una tienda el mismo día), en el PR #78, que se fusiona con el «sí» del propietario a ese PR. La T-0040 está fusionada (PR #77). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0040 (PR #77; solo en pruebas, producción espera): el pedido de cliente para una tienda entra en su stock
+## 7.0 T-0039 (PR #78; solo en pruebas, producción espera): reposición extra a una tienda el mismo día
+
+**Encargo (propietario, 30/12/2026, y su cambio del 31/12):** poder llevar cajas a una tienda el mismo día, aparte de la bolsa de la mañana. Como un reparto, pero con su botón: solo a las tiendas de cerca, solo lo que se puede hacer de verdad, y la tienda ve «Reposición extra», no «Envíos». El mismo máximo, en los envíos. Caso real: el 28/12, Portugalete y Durango recibieron cajas por la tarde y se sumaron a mano.
+
+**Lo hecho:**
+1. **Servidor (`guardar_reparto`):** `tipo: "extra"` y `limiteAlmacen` (`sin_granel.ts`), que da el máximo en la reposición extra y en el envío con el stock de la app (REGLAS_CALCULO §2.11).
+2. **Migración `20261231180533_reposicion_extra`:** `repartos.tipo = 'extra'` (de estos puede haber varios al día), con una tarea urgente, `reposicion_extra:<id_cliente>`. Funciones nuevas: `servidor_guardar_reposicion_extra` y `motor.preparar_reposiciones_extra`.
+3. **Lo que reutiliza:** la pantalla y el cálculo del reparto, la de bolsas del operario, `apuntar_reposicion` en la tablet y la pieza de la T-0040 que suma al stock (`motor.recibir_envio_stock`).
+4. **`bolsas_tienda.extra`:** la bolsa del reparto y el envío siguen siendo uno por tienda y día; las reposiciones extra van aparte y no los tocan.
+5. **Dónde se cuentan:** en lo de camino, en las salidas del almacén, en lo producido (granel) y en lo comprometido (con el reparto).
+6. **Pruebas:** la SQL 72 (23 comprobaciones, de principio a fin) y 9 del servidor.
+
+---
+
+## 7.0 T-0040 (fusionada en el PR #77; solo en pruebas, producción espera): el pedido de cliente para una tienda entra en su stock
 
 **Encargo (decisión del propietario, 30/12/2026):** un pedido de cliente que se deja en una tienda entra en su stock igual que el reparto: (1) al salir del almacén, de camino; (2) cuando la tienda lo recibe, suma; (3) cuando el cliente lo recoge, la tienda lo vende y resta.
 
@@ -1512,3 +1526,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.04 | 31/12/2026 | T-0035 y T-0043 (cajas apartadas y atascados), en el PR #75. La T-0033 está fusionada (PR #74). |
 | 2.05 | 31/12/2026 | T-0045 (un regalo pendiente de entregar), en el PR #76. La T-0035 y la T-0043 están fusionadas (PR #75). |
 | 2.06 | 31/12/2026 | T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77. La T-0045 está fusionada (PR #76). |
+| 2.07 | 31/12/2026 | T-0039 (reposición extra a una tienda el mismo día y el máximo en los envíos), en el PR #78. La T-0040 está fusionada (PR #77). |

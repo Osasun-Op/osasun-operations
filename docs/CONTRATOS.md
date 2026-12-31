@@ -1,6 +1,13 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.54 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.55 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.55 (T-0039) — para Lovable (operario, tablet y panel).** 🧪 = solo en pruebas. Reposición extra a una tienda el mismo día, y el máximo que se puede llevar en ella y en los envíos (decisión del propietario, 30 y 31/12/2026). Detalle en §3.25.
+> 1. **Operario y panel: botón «Reposición extra».** Abre la misma pantalla de «Preparar reparto» con las tiendas de `catalogo().tiendas.reparto` y llama a **`guardar_reparto` con `tipo: "extra"`**, sin `sale`. Cambia respecto al reparto: se elige **una sola tienda**, el botón está siempre disponible (puede haber varias al día), siempre empieza vacía (no se pide `reparto_de_hoy_detalle`), y no se piden `peticiones_tiendas_pendientes` ni se enseñan `pedidos_cliente`. Título: «Reposición extra»; al guardar, «Reposición extra guardada».
+> 2. **`SIN_GRANEL` también con `tipo: "extra"`:** el mismo cuadro del envío, «Dejarlo en N» o «Quitarlo». Hoy la pantalla solo lo abre si `tipo === "envio"`.
+> 3. **Envíos: funciona sin tocar nada.** Ahora `SIN_GRANEL` llega también cuando hay algo de granel pero no llega para todo, con su frase: «Kush 4 gr: pides 10 y puedes llevar 6: 3 hechas y 3 por hacer.».
+> 4. **Operario, prepararla: nada.** Tarea urgente con `contenido: "bolsas"`, como el envío: primero las cajas que hay que hacer y luego la bolsa. Cada caja trae `bolsa: "Reposición extra"`.
+> 5. **Tablet: nada.** Sale una tarea «Reposición extra» con `tipo: "reposicion"` y su propia `bolsa`; se apunta con `apuntar_reposicion({ tarea_id })`, como la de siempre (§9.12). No sale en «Envíos» ni pide efectivo.
 
 > **Cambios en 1.54 (T-0040) — sin cambios obligatorios para Lovable.** 🧪 = solo en pruebas. El pedido de cliente que se deja en una tienda entra en su stock, como el reparto (decisión del propietario, 30/12/2026). Ninguna función cambia de forma.
 > 1. **Operario y panel: nada.** Las cajas del pedido cuentan como «de camino» desde que sale del almacén, también para la producción para el stock y el reparto.
@@ -717,7 +724,7 @@ Guarda el reparto (o el envío) preparado con la lista. **Sustituye a `pegar_rep
   "peticiones": [ { "destino_id": "<id de catalogo().tiendas>", "texto": "Rollos de TPV" } ]
 }
 ```
-- `tipo`: `"reparto"` (por defecto) o `"envio"`. `sale` (`"operario"` | `"administracion"`) **es obligatorio en el reparto** (desplegable «¿Quién sale?»); en el envío no se usa.
+- `tipo`: `"reparto"` (por defecto), `"envio"` o, desde la T-0039 🧪, `"extra"` (reposición extra, §3.25). `sale` (`"operario"` | `"administracion"`) **es obligatorio en el reparto** (desplegable «¿Quién sale?»); en el envío no se usa.
 - `lineas`: `producto` y `formato` tal como los da `catalogo`; `destino_id`, una tienda de `catalogo().tiendas.reparto` (reparto) o `.envio` (envío). `cantidad`: entero; **0 se ignora** (contador sin tocar); la misma referencia repetida en la misma tienda se suma.
 - `peticiones` (opcional, Tarea 13, R1d): una por línea de la casilla «Peticiones especiales para [tienda]», con la misma tienda que las líneas (`catalogo().tiendas.reparto` o `.envio`). Texto libre de **120 letras como máximo**; los espacios de más se quitan, las vacías se ignoran y la misma petición repetida en la misma tienda cuenta una vez. Una tienda puede llevar solo peticiones, pero la lista necesita al menos un producto.
 - **Reparto solo con pedidos** (Tarea 14): si hay pedidos de tienda esperando (`catalogo().pedidos_cliente`), `lineas` puede ir vacía: el reparto se guarda solo con los pedidos (sin producción) y sale como cualquier reparto (bolsas, salida, efectivo si sale el operario). Sin pedidos, hace falta al menos un producto.
@@ -752,7 +759,7 @@ Guarda el reparto (o el envío) preparado con la lista. **Sustituye a `pegar_rep
 | `DATOS_NO_VALIDOS` | Sin `id_cliente` o `tipo` no válido, cantidad no entera o negativa, tienda que no vale para ese tipo, lista vacía, o petición especial de más de 120 letras o de una tienda que no vale. |
 | `SIN_JORNADA` | Hoy no hay jornada del operario. |
 | `SHEETS_NO_DISPONIBLE` · `ESTRUCTURA_SHEETS_CAMBIADA` · `CATALOGO_AMBIGUO` | Como siempre. No se calcula nada. |
-| `SIN_GRANEL` | Solo envío (Tarea 17, R1e): algo hay que hacerlo y no tiene granel. `mensaje`: una línea por referencia; `referencias: [{ destino_id, destino, producto, formato, pedido, hay, mensaje }]`, con lo pedido para ese destino y lo máximo que se puede mandar con las cajas que hay (si dos destinos piden lo mismo, las cajas se las llevan los primeros, en su orden). La pantalla ofrece «Dejarlo en `hay`» o «Quitarlo» y vuelve a calcular. |
+| `SIN_GRANEL` | Envío (Tarea 17, R1e) y reposición extra (T-0039 🧪): algo hay que hacerlo y no tiene granel o, con el stock de la app, se pide más de lo que se puede llevar (§3.25). `mensaje`: una línea por referencia; `referencias: [{ destino_id, destino, producto, formato, pedido, hay, mensaje }]`, con lo pedido para ese destino y lo máximo que se puede mandar con las cajas que hay (si dos destinos piden lo mismo, las cajas se las llevan los primeros, en su orden). La pantalla ofrece «Dejarlo en `hay`» o «Quitarlo» y vuelve a calcular. |
 | `REPARTO_NO_CALCULADO` | No debería pasar: la lista era válida pero R1 no la acepta. Avisar a Administración. |
 | `NO_AUTORIZADO` · `ERROR_INTERNO` | Como siempre. |
 
@@ -929,6 +936,20 @@ Decisiones del propietario del 22/12/2026. **Solo con `stock_almacen_activo` en 
   - Errores: `NO_ENCONTRADO` «Esa referencia no existe.»; `DATOS_NO_VALIDOS` «Estas cajas son de un producto: no hay que elegir variedades.».
 - **`terminar_elemento_con_variedades({ elemento_id, variedades: [{ producto_id, cajas }] })`**: una o varias, con sus cajas (0 = no usada), que **suman `cajas`**. Cada variedad suma sus cajas y resta su granel. **Salida:** la de `terminar_elemento` (§3.5). Si ya está hecha, devuelve lo mismo.
   - Errores (`DATOS_NO_VALIDOS`): «Di qué variedades has usado y cuántas cajas de cada una.», «Cada variedad lleva un producto de la lista y sus cajas.», «Hay variedades repetidas.», «Las cajas de las variedades tienen que sumar N.» (con `cajas`). Además, los de `terminar_elemento`.
+
+### 3.25 «Reposición extra»: `guardar_reparto` con `tipo: "extra"` 🧪 (T-0039)
+Cajas a una tienda el mismo día, aparte de la bolsa de la mañana (decisión del propietario, 30 y 31/12/2026). Funciona como el reparto, pero se activa con su botón cuando hace falta. La piden **el operario y Administración**.
+- **Entrada:** la de §3.14, sin `sale`. Todas las `lineas` (y las `peticiones`, si hay) van a **una sola tienda** de `catalogo().tiendas.reparto` (las de cerca; las demás reciben por envío).
+- **Lo máximo que se puede llevar** (también en el envío; solo con el stock de la app): las cajas hechas del almacén más las que salen del granel, sin contar lo que ya está comprometido (reparto, envío, otras reposiciones extra y pedidos de cliente). No se coge de otra tienda. Si se pide más, no se guarda nada y responde `SIN_GRANEL` (§3.14), con una entrada en `referencias` por cada producto que se pasa: `hay` = el máximo y `mensaje`:
+  - «Kush 4 gr: pides 10 y puedes llevar 6: 3 hechas y 3 por hacer.»
+  - «Kush 4 gr: pides 9 y puedes llevar 8: 8 por hacer (en el almacén hay 5 más, para lo que ya está pedido).»
+  - «Kush 4 gr: pides 5 y ahora no puedes llevar ninguna: no hay cajas ni granel para hacerlas.»
+  - Si dos formatos gastan el mismo granel, se cuenta una sola vez y se reparte entre los dos.
+- **Salida:** la de §3.14, con `tipo: "extra"`, `sale: null`, `sustituye_a: null` y `pedidos_cliente: []`. `texto_whatsapp` empieza por `REPOSICIÓN EXTRA dd/mm`. Cada una es nueva: no sustituye a la anterior ni al reparto. Reintentar con el mismo `id_cliente` no la duplica.
+- **Errores:** los de §3.14, más `DATOS_NO_VALIDOS` «Una reposición extra va a una sola tienda. Haz una para cada tienda.» y `TURNOS_CERRADOS` «El almacén ya ha terminado por hoy: no se puede preparar una reposición extra.».
+- **La tarea del operario:** «Prepara la reposición extra para [tienda]», urgente, con `contenido: "bolsas"`: primero las cajas que faltan (`referencia_produccion`) y luego la bolsa (`caja_bolsa`), como el envío. Se termina sola al marcar la última. Si al final falta alguna caja, se termina con motivo (`terminar_tarea`, §3.3) y va solo lo que se ha metido.
+- **La tienda:** en cuanto está preparada le sale la tarea «Reposición extra» (§9.12). Si ya ha cerrado, le sale el siguiente día que abre. Va de camino hasta que la apunta, 7 días como mucho.
+- **Para anularla:** Administración cancela la tarea (`cancelar_tarea`, §4.2) antes de que esté preparada. Si no se prepara ese día, no pasa al siguiente.
 
 ## 4. Administración ✅ (Tarea 4)
 
@@ -1227,7 +1248,7 @@ Todos se muestran tal cual (`data.error.mensaje`). Los que piden algo más a la 
 | `PEDIDO_YA_GUARDADO` (aviso) | No es un error: el pedido ya estaba guardado; mostrarlo. |
 | `FALTA_SALE` | Preguntar «¿Quién sale hoy?» (`opciones`) y repetir `guardar_reparto` con `sale`. Con el desplegable siempre relleno no aparece. |
 | `REFERENCIA_NO_EXISTE` | Volver a pedir `catalogo`, marcar las referencias de `error.referencias` y dejar quitarlas antes de guardar. |
-| `SIN_GRANEL` | Solo en el envío: cada referencia de `referencias` con su `mensaje` y los botones «Dejarlo en N» (`hay`) y «Quitarlo»; después, volver a calcular. |
+| `SIN_GRANEL` | En el envío y en la reposición extra: cada referencia de `referencias` con su `mensaje` y los botones «Dejarlo en N» (`hay`) y «Quitarlo»; después, volver a calcular. |
 | `REPARTO_NO_CALCULADO` | Mostrar el mensaje (avisar a Administración). |
 | `FECHA_NO_ES_HOY` · `REPARTO_CON_ERRORES` | Solo `pegar_reparto` (obsoleta). |
 | `CONFLICTO` | Mostrar `conflicto.obligatorias_en_riesgo` y los minutos que faltan; Administración elige qué cede (o no crear) y se repite `crear_tarea_admin` con `decision_conflicto` y `confirmar: true`. |
@@ -1442,6 +1463,7 @@ Sale sola en `tienda_hoy().tareas` **cuando sale el reparto**, en las tiendas qu
 
 ### 9.12 «Coloca y apunta la reposición» · `apuntar_reposicion(tarea_id, faltan?, nota?, llegado?, de_mas?)` 🧪 (Tarea 28; Tarea 39)
 Sale al terminar «Recibe la bolsa» (`tipo: "reposicion"`), con la misma `bolsa` (lo que tenía que llegar).
+- **«Reposición extra»** (T-0039 🧪, §3.25): la misma tarea, con `clave: "reposicion_extra:…"`, `tipo: "reposicion"` y en `bolsa` solo lo suyo. Puede haber varias el mismo día. No lleva «Recibe la bolsa» ni efectivo (va con la bolsa de la mañana). Su incidencia dice «Reposición extra del 28/12. Falta: …».
 - **«Reposición metida, todo bien»:** `apuntar_reposicion({ tarea_id })`.
 - **«Falta algo»:** `apuntar_reposicion({ tarea_id, faltan: [{ clave, cantidad? }], nota? })`, eligiendo de la lista (`clave` de `bolsa.productos`, `bolsa.peticiones` o `bolsa.pedidos`) y cuántas (de 1 a lo que traía; sin `cantidad`, todas). `nota`, una línea (200 letras).
   - Llega a **Administración como incidencia abierta** (§9.17, `incidencias_tiendas`), que la cierra al resolverla. **A Eder no le sale nada.**
@@ -1843,7 +1865,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 
 **Lo que entra y sale del stock de la tienda** (T-0026, segunda parte; coordinador, 23/12/2026; solo con ventas en la tablet en esa tienda):
 - **Pedidos de cliente que se dejan en la tienda** (T-0040 🧪, propietario, 30/12/2026): entran en su stock al apuntar la reposición o confirmar el envío, con lo demás; si se marca que falta el pedido, no entra. Hasta que el cliente lo recoge, se cuentan en el recuento. Al recogerlo, se vende como cualquier venta.
-- **Entra:** lo recibido al apuntar la reposición de la bolsa del reparto (`apuntar_reposicion`, §9.12) o al confirmar un envío (`confirmar_envio`, §9.21): lo enviado − lo que falta + lo que llega de más. No hay otro botón de entradas.
+- **Entra:** lo recibido al apuntar la reposición de la bolsa del reparto o una reposición extra (`apuntar_reposicion`, §9.12) o al confirmar un envío (`confirmar_envio`, §9.21): lo enviado − lo que falta + lo que llega de más. No hay otro botón de entradas.
 - **Sale:** las ventas y los regalos (§9.27), lo retirado (§9.29) y las cajas que el reparto se lleva a otra tienda («Avisa a…», al apuntar la reposición la tienda que las recibe).
 - **Atascados** (§9.23; T-0035 y T-0043 🧪, propietario, 30 y 31/12/2026):
   - **Apartar no mueve el stock:** la caja sigue siendo de la tienda hasta que Eder cierra la recogida. Entonces resta, una sola vez.

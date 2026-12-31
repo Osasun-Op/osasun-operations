@@ -1,6 +1,6 @@
 # OSASUN OPERATIONS — Reglas de cálculo R1, R3 y R4 (especificación V1)
 
-**Versión:** 1.16 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60). T-0031: la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a; §3.4.1, R3-28 a R3-33) y se calcula sola cada vez que llega la tarea (§3.7; prueba SQL 64).
+**Versión:** 1.17 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60). T-0031: la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a; §3.4.1, R3-28 a R3-33) y se calcula sola cada vez que llega la tarea (§3.7; prueba SQL 64).
 
 > Especificación exacta de las reglas que la V1 calcula con datos de Google Sheets: **R1** (texto del reparto), **R3** (stock del almacén +35 %) y **R4** (cobertura a 2 semanas).
 > Lo aprobado en `ESTADO_DEL_SISTEMA.md` §5 se aplica **sin cambios**; donde hacía falta precisar, se indica la decisión y su fecha.
@@ -297,6 +297,23 @@ Quien prepara el reparto no mira el almacén: **de dónde sale cada cosa lo deci
 | E-05 | Viernes: 6 en el almacén, 4 para el reparto de hoy sin salir; el envío pide 3, sin granel | Desde la Tarea 29d no se aparta lo del reparto: hay 6 y se guarda (antes, «pides 3, en el almacén hay 2 cajas…»). |
 | E-06 | Tras `SIN_GRANEL`, el mismo `id_cliente` con «Dejarlo en 3» | Se guarda normal |
 | E-07 | El reparto (no el envío) sin granel | Sin cambios: va a la producción (R1e-06) |
+
+**Lo máximo que se puede llevar** (T-0039; propietario, 31/12/2026), en el envío y en la reposición extra, con el stock de la app (`limiteAlmacen`, `sin_granel.ts`). Con la hoja, sigue lo de arriba. No pasan por otra tienda, así que solo cuentan el almacén y el granel:
+1. **Hechas y libres** (por formato) = almacén − comprometido, nunca menos de 0. Comprometido: lo del reparto, el envío, las reposiciones extra y los pedidos de cliente que aún no ha salido. Al corregir un envío, el suyo de antes no cuenta (y si ya estaba preparado, sus cajas vuelven).
+2. **Granel libre** (por producto) = granel − los gramos de las cajas comprometidas que aún no están hechas.
+3. **Por hacer** = las cajas que faltan y salen de ese granel. Si no llega para todos los formatos, se reparte como en la producción para el stock (§3.4.1).
+4. **Máximo** = hechas y libres + por hacer. Lo que se vende por unidad no se hace: el máximo son las que hay.
+5. Si se pide más, no se guarda nada: `SIN_GRANEL`, con el máximo en `hay`. Con dos destinos, las cajas se las llevan los primeros.
+
+| Caso (`reparto_lista_test.ts`) | Datos | Resultado |
+| --- | --- | --- |
+| Poco granel | 10 de 4 gr; 3 hechas y 12 g | Máximo 6: 3 hechas y 3 por hacer |
+| Dos formatos | 5 de 4 gr y 2 de 10 gr; 0 hechas y 20 g | Máximo 2 de 4 gr y 1 de 10 gr |
+| Comprometido | 9 de 4 gr; 5 hechas y 40 g; el reparto lleva 7 | Máximo 8: el reparto se lleva las 5 y 8 g |
+| Por unidad | 5 Trankinat; hay 2 | Máximo 2 |
+| Envío a dos destinos | Gipuzkoa 4 y Durango 4; 3 hechas y 12 g | Gipuzkoa 4; Durango, máximo 2 |
+| Corregir un envío | El mismo de 6, sin preparar o ya preparado | Se guarda; no hay que hacer ninguna más |
+| Reparto de la mañana | 10 de 4 gr; 3 hechas y 12 g | Igual que antes: se guarda, faltan 7 |
 
 ## 3. R3 — Stock del almacén (+35 %)
 
@@ -674,3 +691,20 @@ Igual que el reparto. Solo en tiendas con ventas en la tablet. Los de Nacex no c
 | SQL 71 | El cliente recoge el pedido (venta) | Kush 2 → 0, Amnesia 5 → 4 |
 | SQL 71 | Bilbao marca que falta el pedido (1 Kush) | Kush 0; lo demás entra |
 | SQL 71 | Pedido de Donosti (2 Kush) en el envío; Rentería lo confirma y Donosti lo vende | De camino 2; stock 2; 0 |
+
+### 7.13 Reposición extra a una tienda el mismo día (T-0039; propietario, 30 y 31/12/2026)
+
+Se cuenta como la bolsa del reparto. El máximo que se puede pedir está en §2.11.
+
+1. **Pedida y sin preparar:** no mueve nada. Sus cajas cuentan como comprometidas, junto a las del reparto.
+2. **Cajas que faltaban, hechas:** almacén + cajas, granel − gramos, como cualquier producción.
+3. **Preparada** (tarea terminada): almacén − lo metido y de camino + lo metido a esa tienda, hasta que la apunta o recuenta esa línea, 7 días como mucho.
+4. **Apuntada en «Reposición extra»:** tienda + lo enviado − lo que falta + lo que llega de más (movimiento «reparto»). Solo en tiendas con ventas en la tablet.
+5. **Cancelada o sin preparar ese día:** no mueve nada.
+
+| Caso | Situación | Esperado |
+|---|---|---|
+| SQL 72 | 5 Kush 4g (3 hechas) y 2 Amnesia a Basauri; 100 g de Kush y 20 Amnesia; preparada | Granel 92 g; almacén 0 y 18; de camino 5 y 2; tienda igual |
+| SQL 72 | Basauri marca «todo bien» | Kush 1 → 6, Amnesia 0 → 2; de camino 0 |
+| SQL 72 | Otras dos el mismo día. De una (2 Kush) llega 1 y 1 Amnesia de más | Kush 6 → 7, Amnesia 2 → 3; incidencia a Administración; la otra sigue de camino |
+| SQL 72 | Preparada con la tienda ya cerrada | Le sale al día siguiente |
