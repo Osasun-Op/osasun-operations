@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.11 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.12 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82, que se fusiona con el «sí» del propietario a ese PR. La T-0046 está fusionada (PR #80 y #81). Solo en pruebas; producción espera.
+T-0038 (bajada grande en el recuento del almacén), en el PR #83, que se fusiona con el «sí» del propietario a ese PR. La T-0036 está fusionada (PR #82). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0036 (PR #82; solo en pruebas, producción espera): ventas hasta las 21:30, con la Z del día al día
+## 7.0 T-0038 (PR #83; solo en pruebas, producción espera): bajada grande en el recuento del almacén
+
+**Encargo (propietario, 30/12/2026 y 01/01/2027):** si en el recuento del almacén una línea baja mucho, el operario tiene que explicarlo para seguir y Administración recibe un aviso.
+
+**Lo hecho** (migración `20270101184119_bajada_grande_recuento`):
+1. **`motor.bajada_grande`:** los límites, en un solo sitio. Se compara con el `esperado` que ya guardaba cada línea en la primera vuelta.
+2. **`guardar_recuento_almacen_de`:** en la segunda vuelta y antes de guardar, `MOTIVO_OBLIGATORIO` con las líneas que faltan por explicar. Con todas explicadas, guarda como siempre y llama a `motor.avisar_administracion` (T-0030) una vez por línea.
+3. **`terminar_tarea_de`:** con una bajada grande en la segunda vuelta no se termina ni con motivo. Era la puerta de atrás: así se podía cerrar el turno sin explicar.
+4. **Sin cambios:** la primera vuelta, las subidas, las bajadas pequeñas, el fin de turno, el correo, «Visto» y el rojo.
+5. **Pruebas:** la SQL 76.
+
+---
+
+## 7.0 T-0036 (fusionada en el PR #82; solo en pruebas, producción espera): ventas hasta las 21:30, con la Z del día al día
 
 **Encargo (propietario, 30/12/2026; punto 2, 01/01/2027):** se puede vender hasta las 21:30 y la Z de ese día se actualiza; desde las 21:30, la caja está cerrada. Caso real: Basauri, 29/12, una venta de 26 € hecha después del cierre quedó fuera (ya se corrigió a mano; no hay datos que tocar).
 
@@ -1579,3 +1592,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.09 | 01/01/2027 | T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80. La T-0030 y la T-0044 están fusionadas (PR #79). |
 | 2.10 | 01/01/2027 | T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81. La T-0046 · parte B está fusionada (PR #80). |
 | 2.11 | 01/01/2027 | T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82. La T-0046 está fusionada (PR #80 y #81). |
+| 2.12 | 01/01/2027 | T-0038 (bajada grande en el recuento del almacén), en el PR #83. La T-0036 está fusionada (PR #82). |

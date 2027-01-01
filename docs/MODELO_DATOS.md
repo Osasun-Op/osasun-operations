@@ -219,13 +219,14 @@ Tipos en uso: `jornada_generada`, `jornada_preparada`, `tarea_creada`, `tarea_re
 ### 3.15 `lecturas_sheets` ✅
 Cada lectura de `STOCK OSASUN-CLAUDE` ya interpretada: leido_en · motivo (`reparto` · `envio` · `stock` · `pedido`) · persona_id · correcto · error · datos · cobertura. Deja constancia de con qué datos se calculó cada cosa. `cobertura` (Tarea 15): R4, los productos con menos de 2 semanas y los avisos, calculados por el servidor con esa lectura (reparto, envío y stock); el panel enseña la última.
 
-### 3.15 bis T-0046 y T-0036 🧪: columnas de `cierres_caja` y `ventas`, y tabla `avisos_vistos`
+### 3.15 bis T-0046, T-0036 y T-0038 🧪: columnas de `cierres_caja`, `ventas` y `recuento_almacen_lineas`, y tabla `avisos_vistos`
 | Dónde | Columna | Notas |
 | --- | --- | --- |
 | `cierres_caja` | `vendido` | Calculada: Z + Glovo. |
 | `cierres_caja` | `revisada_por`, `revisada_en` | Quién de Administración marcó revisada una caja que no cuadra, y cuándo. |
 | `cierres_caja` | `actualizado_en`, `al_cerrar` | T-0036 🧪: la última venta o anulación de después del cierre, y los totales que había al cerrar. |
 | `ventas` | `tras_cierre`, `anulada_tras_cierre` | T-0036 🧪: hecha o anulada después de guardar el cierre de ese día. El cambio queda en el registro (`cierre_caja_actualizado`, con el antes y el ahora). |
+| `recuento_almacen_lineas` | `pide_explicacion`, `explicacion` | T-0038 🧪: si se le pidió explicación por una bajada grande (aunque luego la volviera a contar bien), y lo que contestó. |
 | `avisos_vistos` | `aviso_id` (PK, FK → `registro_eventos`), `persona_id`, `visto_en` | Los avisos de los operarios con «Visto». Se lee solo siendo Administración; se escribe con `marcar_aviso_visto`. |
 | `lecturas_sheets` | `cobertura.todos` | La lista completa de R4 (`REGLAS_CALCULO.md` §4.3). |
 
