@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.12 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.13 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0038 (bajada grande en el recuento del almacén), en el PR #83, que se fusiona con el «sí» del propietario a ese PR. La T-0036 está fusionada (PR #82). Solo en pruebas; producción espera.
+T-0047 (ventas y stock de las tiendas), en el PR #84, que se fusiona con el «sí» del propietario a ese PR. La T-0038 está fusionada (PR #83). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0038 (PR #83; solo en pruebas, producción espera): bajada grande en el recuento del almacén
+## 7.0 T-0047 (PR #84; solo en pruebas, producción espera): ventas y stock de las tiendas
+
+**Encargo (propietario, 01/01/2027):** en el panel, al abrir una tienda, ver su stock y cada venta del día; y quien prepara el reparto, el envío o la reposición extra, ver lo que vende y lo que tiene cada tienda. Sin proponer cantidades.
+
+**Lo hecho** (migraciones `20270101185357_ventas_stock_tiendas` y `20270101185503_ventas_stock_tiendas_rapido`):
+1. **`resumen_tienda`:** `stock`, `ventas` y `resumen_ventas`, con `motor.venta_json` y `motor.resumen_ventas`, los de `mis_ventas`.
+2. **`ventas_stock_tiendas()`**, nueva, para el operario y Administración: por tienda y clave de `catalogo()`, `vende`, `tiene` y `texto` (`REGLAS_CALCULO.md` §7.14). Va aparte de `catalogo()` para no tocar el servidor ni depender de la hoja.
+3. **`motor.stock_unidades`:** el stock de todas las tiendas de una vez. `motor.unidad_stock` se llama una vez por tienda: por movimiento, tardaba 50 ms.
+4. **Sin cambios:** `catalogo`, `guardar_reparto`, el cálculo, el +35 % y R4.
+5. **Pruebas:** la SQL 77.
+
+---
+
+## 7.0 T-0038 (fusionada en el PR #83; solo en pruebas, producción espera): bajada grande en el recuento del almacén
 
 **Encargo (propietario, 30/12/2026 y 01/01/2027):** si en el recuento del almacén una línea baja mucho, el operario tiene que explicarlo para seguir y Administración recibe un aviso.
 
@@ -1593,3 +1606,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.10 | 01/01/2027 | T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81. La T-0046 · parte B está fusionada (PR #80). |
 | 2.11 | 01/01/2027 | T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82. La T-0046 está fusionada (PR #80 y #81). |
 | 2.12 | 01/01/2027 | T-0038 (bajada grande en el recuento del almacén), en el PR #83. La T-0036 está fusionada (PR #82). |
+| 2.13 | 01/01/2027 | T-0047 (ventas y stock de las tiendas), en el PR #84. La T-0038 está fusionada (PR #83). |
