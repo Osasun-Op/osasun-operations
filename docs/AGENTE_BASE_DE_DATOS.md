@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.10 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.11 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81, que se fusiona con el «sí» del propietario a ese PR. La T-0046 · parte B está fusionada (PR #80). Solo en pruebas; producción espera.
+T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82, que se fusiona con el «sí» del propietario a ese PR. La T-0046 está fusionada (PR #80 y #81). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0046 · punto 10 (PR #81; solo en pruebas, producción espera): qué cierre es de una franquicia
+## 7.0 T-0036 (PR #82; solo en pruebas, producción espera): ventas hasta las 21:30, con la Z del día al día
+
+**Encargo (propietario, 30/12/2026; punto 2, 01/01/2027):** se puede vender hasta las 21:30 y la Z de ese día se actualiza; desde las 21:30, la caja está cerrada. Caso real: Basauri, 29/12, una venta de 26 € hecha después del cierre quedó fuera (ya se corrigió a mano; no hay datos que tocar).
+
+**Lo hecho** (migración `20270101175926_ventas_tras_cierre`):
+1. **`motor.actualizar_cierre_caja`:** al guardar o anular una venta, si la caja de ese día ya está cuadrada, el cierre se rehace con `motor.resumen_ventas` (la misma cuenta que al cuadrar). Guarda la hora y lo que había. Con un candado por tienda y día, para dos tablets a la vez.
+2. **`motor.aviso_efectivo`:** el texto de la bolsa. **`motor.caja_hoy_json`:** hasta cuándo se vende (ajuste `hora_fin_ventas`) y si ya está cerrada.
+3. **Con lo de la T-0046:** `coincide` y `motivo`, como los dejó la tienda; `revisada` se quita solo si cambia la Z, la regla de la T-0046.
+4. **Sin cambios:** el stock (T-0033), `efectivo_pendiente` y «Recibe la bolsa», que ya leen el cierre.
+5. **Pruebas:** la SQL 75.
+
+---
+
+## 7.0 T-0046 · punto 10 (fusionada en el PR #81; solo en pruebas, producción espera): qué cierre es de una franquicia
 
 Cada cierre de `cierres_caja()` trae `franquicia`, de `motor.cierre_corto`, la regla que ya usan los totales. Un campo en `motor.cierre_caja_json` (migración `20270101165618_franquicia_cierre`) y dos comprobaciones en la SQL 74.
 
@@ -1565,3 +1578,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.08 | 01/01/2027 | T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79. La T-0039 está fusionada (PR #78). |
 | 2.09 | 01/01/2027 | T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80. La T-0030 y la T-0044 están fusionadas (PR #79). |
 | 2.10 | 01/01/2027 | T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81. La T-0046 · parte B está fusionada (PR #80). |
+| 2.11 | 01/01/2027 | T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82. La T-0046 está fusionada (PR #80 y #81). |
