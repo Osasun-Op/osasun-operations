@@ -307,7 +307,7 @@ begin
   perform pg_temp.comprobar('Vender: guarda y devuelve la venta y el resumen del día',
     v_r #>> '{venta,hora}' = '12:00' and v_r #>> '{venta,nombre}' = 'Ane Prueba' and v_r #>> '{venta,forma_pago_texto}' = 'Efectivo'
     and (v_r #>> '{venta,total}')::numeric = 36 and v_r #>> '{venta,estado}' = 'valida' and (v_r ->> 'ya_guardada')::boolean = false
-    and v_r -> 'resumen' = '{"z": 36, "glovo": 0, "ventas": 1, "tarjeta": 0, "efectivo": 36, "solo_regalos": 0, "ventas_glovo": 0}'::jsonb
+    and v_r -> 'resumen' = '{"z": 36, "glovo": 0, "ventas": 1, "tarjeta": 0, "efectivo": 36, "solo_regalos": 0, "ventas_glovo": 0, "empleado": null}'::jsonb
     and (select fecha = f and jornada_id is not null and persona_tienda_id = pg_temp.ane() from public.ventas where id = pg_temp.v('v1')),
     v_r::text);
   perform pg_temp.comprobar('Vender: cada línea guarda su precio normal, el de complemento y su importe',
@@ -351,7 +351,7 @@ begin
                        pg_temp.a(f, '12:20'), null, 'Otra Prueba');
   v_r := pg_temp.vende('v6', jsonb_build_array(pg_temp.caja('Prueba Amnesia', 'CBDX', '2g')), 'efectivo', pg_temp.a(f, '12:25'));
   perform pg_temp.comprobar('Resumen del día: nº de ventas (efectivo y tarjeta con total), efectivo, tarjeta, Z y Glovo aparte',
-    v_r -> 'resumen' = '{"z": 121, "glovo": 30, "ventas": 4, "tarjeta": 72, "efectivo": 49, "solo_regalos": 1, "ventas_glovo": 1}'::jsonb,
+    v_r -> 'resumen' = '{"z": 121, "glovo": 30, "ventas": 4, "tarjeta": 72, "efectivo": 49, "solo_regalos": 1, "ventas_glovo": 1, "empleado": null}'::jsonb,
     (v_r -> 'resumen')::text);
   perform pg_temp.comprobar('Stock: restan las cajas vendidas, las del pack y los regalos; la pendiente no',
     jsonb_build_array(pg_temp.stock('Prueba Amnesia', 'CBDX', '2g'), pg_temp.stock('Prueba Kush', 'Invernadero', '4g'),
@@ -456,7 +456,7 @@ begin
     and pg_temp.stock('Prueba Gelato', 'High tech', '4g') = 0
     and pg_temp.venta(v_r, pg_temp.v('v5')) #>> '{lineas,0,texto}'
         = '1 × Prueba Gelato (High tech 4g) — 22,00 € — pendiente anulada'
-    and v_r -> 'resumen' = '{"z": 36, "glovo": 30, "ventas": 1, "tarjeta": 0, "efectivo": 36, "solo_regalos": 1, "ventas_glovo": 1}'::jsonb,
+    and v_r -> 'resumen' = '{"z": 36, "glovo": 30, "ventas": 1, "tarjeta": 0, "efectivo": 36, "solo_regalos": 1, "ventas_glovo": 1, "empleado": null}'::jsonb,
     v_r::text);
   perform pg_temp.comprobar('Anular: los movimientos de stock quedan (no se borra nada)',
     (select count(*) from public.movimientos_stock_tienda where venta_id = pg_temp.v('v2')) = 6
@@ -549,7 +549,7 @@ begin
   perform pg_temp.comprobar('Rechazar: la venta sigue válida; los totales de ese día cuentan la correcta',
     pg_temp.venta(v_r, pg_temp.v('v3')) ->> 'estado' = 'valida' and not (v_r ->> 'es_hoy')::boolean
     and (select estado = 'rechazada' and nota = 'Glovo lo cobró igual' from public.solicitudes_anulacion_venta where id_cliente = v_s2)
-    and v_r -> 'resumen' = '{"z": 26, "glovo": 30, "ventas": 1, "tarjeta": 26, "efectivo": 0, "solo_regalos": 1, "ventas_glovo": 1}'::jsonb,
+    and v_r -> 'resumen' = '{"z": 26, "glovo": 30, "ventas": 1, "tarjeta": 26, "efectivo": 0, "solo_regalos": 1, "ventas_glovo": 1, "empleado": null}'::jsonb,
     v_r::text);
   perform pg_temp.comprobar('Registro: ventas, anulaciones, entrega y peticiones',
     (select jsonb_object_agg(tipo, n) from (select tipo, count(*) as n from public.registro_eventos
@@ -567,11 +567,11 @@ $$;
 do $$
 begin
   perform pg_temp.comprobar('anon no puede llamar a las funciones nuevas; nadie llama directo al motor',
-    not has_function_privilege('anon', 'public.vender(uuid, jsonb, text, numeric, text)', 'execute')
+    not has_function_privilege('anon', 'public.vender(uuid, jsonb, text, numeric, text, boolean)', 'execute')
     and not has_function_privilege('anon', 'public.decidir_anulacion(uuid, boolean, text)', 'execute')
-    and not has_function_privilege('authenticated', 'motor.vender_de(uuid, uuid, jsonb, text, numeric, text, timestamptz)', 'execute')
-    and not has_function_privilege('authenticated', 'motor.calcular_venta(jsonb, text, numeric, text)', 'execute')
-    and has_function_privilege('authenticated', 'public.vender(uuid, jsonb, text, numeric, text)', 'execute'));
+    and not has_function_privilege('authenticated', 'motor.vender_de(uuid, uuid, jsonb, text, numeric, text, timestamptz, boolean)', 'execute')
+    and not has_function_privilege('authenticated', 'motor.calcular_venta(jsonb, text, numeric, text, boolean)', 'execute')
+    and has_function_privilege('authenticated', 'public.vender(uuid, jsonb, text, numeric, text, boolean)', 'execute'));
 end;
 $$;
 
