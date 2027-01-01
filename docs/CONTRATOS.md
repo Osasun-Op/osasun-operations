@@ -1,6 +1,8 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.57 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.58 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.58 (T-0046 · punto 10) — para Lovable (panel).** 🧪 = solo en pruebas. En `cierres_caja()`, cada cierre de `cierres` y de `sin_revisar` trae **`franquicia`**: `true` o `false`. Usarlo para pintar las franquicias en su color, en las barras y en la tabla de tiendas. No mirar el nombre de la tienda (§9.17). Lo demás, igual.
 
 > **Cambios en 1.57 (T-0046 · parte B) — para Lovable (panel).** 🧪 = solo en pruebas. Los datos del panel nuevo del propietario (decisiones del 01/01/2027). Todo lo que ya devolvían estas funciones sigue igual: solo hay campos y funciones nuevos.
 > 1. **«Marcar revisada» una caja:** `marcar_caja_revisada({ tienda_id, fecha })`. Para «Para decidir», `cierres_caja().sin_revisar`: las que no cuadran y nadie ha revisado, de cualquier día, con su `motivo` tal cual. En cada cierre, `revisada: { por, en }` o `null` (§9.17).
@@ -1603,6 +1605,7 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
     - **`faltan`:** `[{ tienda_id, tienda }]`, las tiendas de ese grupo que abrían ese día (con su horario y sin día cerrado) y no tienen cierre. Hoy, solo las que ya han pasado una hora de su hora de cierre (Tarea 40 🧪; antes, su hora de cierre). Enseñar «Falta [tienda]».
     - **Qué es franquicia:** la tienda con el cierre de caja corto (Z y nº de ventas; hoy Donosti y Rentería). Sale de la configuración: Durango, con su «Cierre del día» completo, va con las propias.
     - **Con `tienda_id`:** los totales son los de esa tienda.
+  - **`franquicia`** (T-0046 🧪), en cada cierre de `cierres` y de `sin_revisar`: `true` o `false`, con la misma regla que separa `propias` y `franquicias` en `totales`. También lo trae el `cierre` que devuelven `marcar_caja_revisada` y el panel de una tienda (`resumen_tienda().cierre_caja`, §9.24), porque es el mismo objeto.
   - **Lo vendido** (T-0046 🧪): `vendido` = Z + Glovo, en cada cierre, en `propias` y en `franquicias` (en estas, que no tienen Glovo, la Z). En cada día de `totales`, un grupo nuevo, `red: { vendido, ventas, comparacion }`, con toda la red.
   - **`comparacion`** (T-0046 🧪), en cada cierre y en `propias`, `franquicias` y `red`: `{ media, pct, texto }` o `null`. Pintar `texto` tal cual: «12 % más que un miércoles normal», «5 % menos que un sábado normal» o «Igual que un lunes normal». `pct`, entero (negativo si es menos).
     - **Media:** lo vendido el mismo día de la semana en las 4 semanas anteriores, solo con los días que tienen cierre. Con menos de 2, `null`.

@@ -96,6 +96,19 @@ begin
     motor.comparacion_json(100.2, 100, '2027-03-20') ->> 'texto' = 'Igual que un sábado normal'
     and motor.comparacion_json(100, 0, '2027-03-20') is null and motor.comparacion_json(100, null, '2027-03-20') is null);
 
+  -- Punto 10: con la misma regla que los totales. Durango (con su cierre completo), con las propias.
+  insert into public.cierres_caja (centro_id, fecha, z, ventas, efectivo, glovo, nombre, coincide, motivo)
+  values (pg_temp.d('DURANGO'), '2027-03-20', 50, 1, 20, 0, 'June Prueba', false, 'Falta 1 euro en la caja');
+  perform pg_temp.comprobar('franquicia: false en una propia y en Durango; true en la franquicia',
+    b -> 'franquicia' = 'false' and pg_temp.cierre('DURANGO', '2027-03-20') -> 'franquicia' = 'false'
+    and pg_temp.cierre('RENTERIA', '2027-03-17') -> 'franquicia' = 'true');
+  perform pg_temp.comprobar('franquicia, también en sin_revisar, y siempre en el mismo grupo que en los totales',
+    (select count(*) = 3 and bool_and(z -> 'franquicia' = 'false') from jsonb_array_elements(motor.cajas_sin_revisar(null)) z)
+    and (select bool_and(motor.totales_cierres_de((z ->> 'fecha')::date, (z ->> 'fecha')::date, (z ->> 'tienda_id')::uuid, pg_temp.a('2027-03-21', '09:00'))
+                           #>> array['0', case when (z ->> 'franquicia')::boolean then 'franquicias' else 'propias' end, 'cierres'] = '1')
+           from jsonb_array_elements(motor.cierres_caja_de('2027-03-17', '2027-03-20', null) -> 'cierres') z));
+  delete from public.cierres_caja where centro_id = pg_temp.d('DURANGO') and fecha = '2027-03-20';
+
   perform pg_temp.comprobar('Totales: lo vendido en propias, en franquicias y en toda la red',
     (t #>> '{propias,vendido}')::numeric = 612 and (t #>> '{franquicias,vendido}')::numeric = 237.5
     and (t #>> '{red,vendido}')::numeric = 849.5 and (t #>> '{red,ventas}')::int = 20, t::text);

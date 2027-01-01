@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.09 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.10 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,17 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80, que se fusiona con el «sí» del propietario a ese PR. La T-0030 y la T-0044 están fusionadas (PR #79). Solo en pruebas; producción espera.
+T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81, que se fusiona con el «sí» del propietario a ese PR. La T-0046 · parte B está fusionada (PR #80). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0046 · parte B (PR #80; solo en pruebas, producción espera): datos del panel nuevo del propietario
+## 7.0 T-0046 · punto 10 (PR #81; solo en pruebas, producción espera): qué cierre es de una franquicia
+
+Cada cierre de `cierres_caja()` trae `franquicia`, de `motor.cierre_corto`, la regla que ya usan los totales. Un campo en `motor.cierre_caja_json` (migración `20270101165618_franquicia_cierre`) y dos comprobaciones en la SQL 74.
+
+---
+
+## 7.0 T-0046 · parte B (fusionada en el PR #80; solo en pruebas, producción espera): datos del panel nuevo del propietario
 
 **Encargo (propietario, 01/01/2027):** nueve datos que le faltan al servidor para el panel nuevo, sin cambiar lo que ya devuelven las funciones y sin que el panel vaya más lento.
 
@@ -1558,3 +1564,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.07 | 31/12/2026 | T-0039 (reposición extra a una tienda el mismo día y el máximo en los envíos), en el PR #78. La T-0040 está fusionada (PR #77). |
 | 2.08 | 01/01/2027 | T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79. La T-0039 está fusionada (PR #78). |
 | 2.09 | 01/01/2027 | T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80. La T-0030 y la T-0044 están fusionadas (PR #79). |
+| 2.10 | 01/01/2027 | T-0046 · punto 10 (qué cierre es de una franquicia), en el PR #81. La T-0046 · parte B está fusionada (PR #80). |
