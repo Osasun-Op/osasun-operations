@@ -93,10 +93,13 @@ export function hojaDeApp(a: DatosApp): DatosHoja {
 
 /**
  * El stock del almacén: de la app si el ajuste está en true; si no, de la hoja (`leerHoja`). Una sola llamada a la
- * base de datos más; la hoja ni se lee con el ajuste en true.
+ * base de datos más; la hoja ni se lee con el ajuste en true. `args`: la producción para el stock pide
+ * `p_para_producir`, que cuenta como hecho lo que alguien ya tiene en proceso (T-0030).
  */
-export async function leerStockAlmacen(rpc: Rpc, leerHoja: () => Promise<ResultadoLectura>): Promise<ResultadoLectura> {
-  const app = await rpc<DatosApp | null>("servidor_stock_app", {});
+export async function leerStockAlmacen(
+  rpc: Rpc, leerHoja: () => Promise<ResultadoLectura>, args: Record<string, unknown> = {},
+): Promise<ResultadoLectura> {
+  const app = await rpc<DatosApp | null>("servidor_stock_app", args);
   if (!app?.activo) return await leerHoja();
   return { ok: true, datos: hojaDeApp(app) };
 }

@@ -158,7 +158,9 @@ $$;
 select pg_temp.comprobar('Una sola regla: tras_elemento y tarea_activa_de usan motor.pausar_si_toca, que compara los escalones',
   (select prosrc from pg_proc where oid = 'motor.tras_elemento(uuid, uuid, boolean, timestamptz)'::regprocedure) like '%motor.pausar_si_toca(%'
   and (select prosrc from pg_proc where oid = 'motor.tarea_activa_de(uuid, timestamptz)'::regprocedure) like '%motor.pausar_si_toca(%'
-  and (select prosrc from pg_proc where oid = 'motor.pausar_si_toca(uuid, uuid, timestamptz)'::regprocedure) like '%v_escalon >= motor.escalon(v_pendiente)%'
+  -- T-0030: la comparación, en motor.que_corta (también la usa la pregunta «¿Cuántas has hecho?»).
+  and (select prosrc from pg_proc where oid = 'motor.pausar_si_toca(uuid, uuid, timestamptz)'::regprocedure) like '%motor.que_corta(%'
+  and (select prosrc from pg_proc where oid = 'motor.que_corta(uuid, timestamptz)'::regprocedure) like '%v_escalon >= motor.escalon(v_pendiente)%'
   and not has_function_privilege('authenticated', 'motor.pausar_si_toca(uuid, uuid, timestamptz)', 'EXECUTE'));
 
 select n, prueba, case when ok then 'OK' else 'FALLO' end as resultado, detalle from _r order by n;

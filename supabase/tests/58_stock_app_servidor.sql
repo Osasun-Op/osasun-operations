@@ -400,9 +400,9 @@ end $$;
 do $$
 begin
   perform pg_temp.comprobar('servidor_stock_app: solo el servidor (ni las pantallas ni nadie sin sesión)',
-    has_function_privilege('service_role', 'public.servidor_stock_app(timestamptz)', 'execute')
-    and not has_function_privilege('authenticated', 'public.servidor_stock_app(timestamptz)', 'execute')
-    and not has_function_privilege('anon', 'public.servidor_stock_app(timestamptz)', 'execute'));
+    has_function_privilege('service_role', 'public.servidor_stock_app(timestamptz,boolean)', 'execute')
+    and not has_function_privilege('authenticated', 'public.servidor_stock_app(timestamptz,boolean)', 'execute')
+    and not has_function_privilege('anon', 'public.servidor_stock_app(timestamptz,boolean)', 'execute'));
   perform pg_temp.comprobar('Las ayudas nuevas del motor no las llama nadie desde fuera',
     not has_function_privilege('authenticated', 'motor.datos_hoja_app(timestamptz)', 'execute')
     and not has_function_privilege('authenticated', 'motor.clave_stock(text, text)', 'execute')
