@@ -331,9 +331,14 @@ begin
   perform pg_temp.cuadra(pg_temp.ren(), true, null, '20:31');
   r := pg_temp.vende(pg_temp.ren(), 'l', jsonb_build_array(pg_temp.am()), 'efectivo', pg_temp.a(f, '20:40'));
   c := pg_temp.cierre('RENTERIA');
-  perform pg_temp.comprobar('Franquicia: el cierre se actualiza igual, con su aviso',
+  perform pg_temp.comprobar('Franquicia: el cierre se actualiza igual, pero sin aviso de la bolsa (allí no se controla el efectivo)',
     pg_temp.cifras(c) = '31 2 13 18 0 31' and c -> 'franquicia' = 'true' and c #>> '{actualizado,texto}' like '% 20:40'
-    and r ->> 'aviso_efectivo' like 'Mete también estos 13,00 €%', c::text || r::text);
+    and r ? 'aviso_efectivo' and r -> 'aviso_efectivo' = 'null' and r #> '{venta,aviso_efectivo}' = 'null' and r #> '{venta,tras_cierre}' = 'true',
+    c::text || r::text);
+  perform pg_temp.vende(pg_temp.ren(), 'l2', jsonb_build_array(pg_temp.am()), 'efectivo', pg_temp.a(f, '20:41'));
+  r := motor.anular_venta_de(pg_temp.ren(), pg_temp.v('l2'), 'Se ha cobrado dos veces', pg_temp.a(f, '20:42'));
+  perform pg_temp.comprobar('Franquicia: al anular, tampoco hay aviso, y el cierre baja',
+    r ? 'aviso_efectivo' and r -> 'aviso_efectivo' = 'null' and pg_temp.cifras(pg_temp.cierre('RENTERIA')) = '31 2 13 18 0 31', r::text);
   perform pg_temp.comprobar('La comparación sale con el cierre actualizado', c #>> '{comparacion,texto}' = 'Igual que un miércoles normal', c ->> 'comparacion');
   t := motor.totales_cierres_de(f, f, null, pg_temp.a('2027-03-11', '09:00')) -> 0;
   perform pg_temp.comprobar('Y los totales: propias 69 + 64, franquicias 31',

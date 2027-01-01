@@ -90,7 +90,7 @@ T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82, que se
 
 **Lo hecho** (migración `20270101175926_ventas_tras_cierre`):
 1. **`motor.actualizar_cierre_caja`:** al guardar o anular una venta, si la caja de ese día ya está cuadrada, el cierre se rehace con `motor.resumen_ventas` (la misma cuenta que al cuadrar). Guarda la hora y lo que había. Con un candado por tienda y día, para dos tablets a la vez.
-2. **`motor.aviso_efectivo`:** el texto de la bolsa. **`motor.caja_hoy_json`:** hasta cuándo se vende (ajuste `hora_fin_ventas`) y si ya está cerrada.
+2. **`motor.aviso_efectivo`:** el texto de la bolsa; en las franquicias, nunca (propietario, 01/01/2027; migración `20270101180417_aviso_efectivo_sin_franquicias`). **`motor.caja_hoy_json`:** hasta cuándo se vende (ajuste `hora_fin_ventas`) y si ya está cerrada.
 3. **Con lo de la T-0046:** `coincide` y `motivo`, como los dejó la tienda; `revisada` se quita solo si cambia la Z, la regla de la T-0046.
 4. **Sin cambios:** el stock (T-0033), `efectivo_pendiente` y «Recibe la bolsa», que ya leen el cierre.
 5. **Pruebas:** la SQL 75.
