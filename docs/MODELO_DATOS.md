@@ -210,7 +210,7 @@ Contenido: hecho y resultado; no hecho y motivo; problemas (tiempo y solución);
 ### 3.13 `configuracion` ✅
 clave · centro_id (nulo = general) · valor jsonb. Único (clave, centro) también con centro nulo.
 
-Claves cargadas en la Tarea 2: `hora_generacion_jornada` ("06:00"), `duracion_min_por_caja` (1), `duracion_min_por_bolsa` (3). Tarea 4: `problema_minutos_reaparicion` (30), `correo_remitente`. Tarea 5: `correo_max_intentos` (3), `correo_minutos_reintento` (5); en pruebas, `cierres_sin_correo` (el operario ficticio desde el 03/11/2026). Solo en cada entorno, nunca en el repositorio: `entorno` ("pruebas"), `url_proyecto`, `correo_administracion` (destino de los cierres y avisos), `cuentas_autorizadas` (quién puede entrar, con su rol, centro y horario), `operario_por_defecto`, `administracion_por_defecto` (Tarea 23: la ficha de Administración que se enseña, p. ej. en «¿Quién sale?») y `telefono_administracion`. El resto (35 %, redondeo, minis, minutos de problemas, Sheets) llega con su tarea. Tarea 10: `destinos_reparto` = `{ reparto: [BILBAO, ALGORTA, BARAKALDO, BASAURI, PORTU], envio: [GIPUZKOA, DURANGO] }` (qué tiendas se eligen al preparar el reparto o el envío y en qué orden, el de las hojas de STOCK OSASUN). Tarea 14: `en_camino_reparto_hasta` ("23:30") y `en_camino_envio_hasta` ("11:59", del día siguiente): hasta cuándo cuentan en camino a su tienda el reparto y el envío (R1c).
+Claves cargadas en la Tarea 2: `hora_generacion_jornada` ("06:00"), `duracion_min_por_caja` (1), `duracion_min_por_bolsa` (3). Tarea 4: `problema_minutos_reaparicion` (30), `correo_remitente`. Tarea 5: `correo_max_intentos` (3), `correo_minutos_reintento` (5); en pruebas, `cierres_sin_correo` (el operario ficticio desde el 03/11/2026). Solo en cada entorno, nunca en el repositorio: `entorno` ("pruebas"), `url_proyecto`, `correo_administracion` (destino de los cierres y avisos), `cuentas_autorizadas` (quién puede entrar, con su rol, centro y horario), `operario_por_defecto`, `administracion_por_defecto` (Tarea 23: la ficha de Administración que se enseña, p. ej. en «¿Quién sale?») y `telefono_administracion`. El resto (35 %, redondeo, minis, minutos de problemas, Sheets) llega con su tarea. Tarea 10: `destinos_reparto` = `{ reparto: [BILBAO, ALGORTA, BARAKALDO, BASAURI, PORTU], envio: [GIPUZKOA, DURANGO] }` (qué tiendas se eligen al preparar el reparto o el envío y en qué orden, el de las hojas de STOCK OSASUN). Tarea 14: `en_camino_reparto_hasta` ("23:30") y `en_camino_envio_hasta` ("11:59", del día siguiente): hasta cuándo cuentan en camino a su tienda el reparto y el envío (R1c). T-0036: `hora_fin_ventas` ("21:30"), hasta cuándo se vende en las tiendas; desde esa hora, la caja de ese día está cerrada.
 
 ### 3.14 `registro_eventos` ✅
 Diario de todo lo que pasa (principio 7). Solo se añade. ocurrido_en · persona_id (nulo = sistema) · jornada_id · tarea_id · tipo · datos.
@@ -219,11 +219,13 @@ Tipos en uso: `jornada_generada`, `jornada_preparada`, `tarea_creada`, `tarea_re
 ### 3.15 `lecturas_sheets` ✅
 Cada lectura de `STOCK OSASUN-CLAUDE` ya interpretada: leido_en · motivo (`reparto` · `envio` · `stock` · `pedido`) · persona_id · correcto · error · datos · cobertura. Deja constancia de con qué datos se calculó cada cosa. `cobertura` (Tarea 15): R4, los productos con menos de 2 semanas y los avisos, calculados por el servidor con esa lectura (reparto, envío y stock); el panel enseña la última.
 
-### 3.15 bis T-0046 🧪: columnas de `cierres_caja` y tabla `avisos_vistos`
+### 3.15 bis T-0046 y T-0036 🧪: columnas de `cierres_caja` y `ventas`, y tabla `avisos_vistos`
 | Dónde | Columna | Notas |
 | --- | --- | --- |
 | `cierres_caja` | `vendido` | Calculada: Z + Glovo. |
 | `cierres_caja` | `revisada_por`, `revisada_en` | Quién de Administración marcó revisada una caja que no cuadra, y cuándo. |
+| `cierres_caja` | `actualizado_en`, `al_cerrar` | T-0036 🧪: la última venta o anulación de después del cierre, y los totales que había al cerrar. |
+| `ventas` | `tras_cierre`, `anulada_tras_cierre` | T-0036 🧪: hecha o anulada después de guardar el cierre de ese día. El cambio queda en el registro (`cierre_caja_actualizado`, con el antes y el ahora). |
 | `avisos_vistos` | `aviso_id` (PK, FK → `registro_eventos`), `persona_id`, `visto_en` | Los avisos de los operarios con «Visto». Se lee solo siendo Administración; se escribe con `marcar_aviso_visto`. |
 | `lecturas_sheets` | `cobertura.todos` | La lista completa de R4 (`REGLAS_CALCULO.md` §4.3). |
 

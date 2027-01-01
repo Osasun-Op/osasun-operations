@@ -1,6 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.58 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.59 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.59 (T-0036) — para Lovable (tablet y panel).** 🧪 = solo en pruebas. Se vende hasta las 21:30 y la Z del día se actualiza; a las 21:30 la caja se cierra (decisión del propietario, 30/12/2026 y 01/01/2027). En todas las tiendas, también Durango, Donosti y Rentería; en las franquicias, sin aviso de la bolsa. Nada de lo que ya había cambia de forma.
+> 1. **Tablet, al cobrar y al anular:** `vender` y `anular_venta` traen **`aviso_efectivo`**: un texto o `null`. Si viene, enseñarlo grande y con un botón para cerrarlo: «Mete también estos 26,00 € en la bolsa del efectivo.» o «Saca estos 26,00 € de la bolsa del efectivo.» En las franquicias (Donosti y Rentería) viene siempre `null`: allí no se controla el efectivo. La tablet no tiene que mirar qué tienda es (§9.27).
+> 2. **Tablet, la caja de hoy:** `tienda_hoy().caja` y `mis_ventas().caja`: `{ hasta: "21:30", cerrada, texto }`. Con `cerrada: true`, enseñar `texto` («La caja de hoy está cerrada desde las 21:30.») en lugar de «Nueva venta», y quitar «Anular» de las ventas de hoy. Pasar a cerrada al llegar `hasta`, sin esperar a otra llamada.
+> 3. **Tablet, error nuevo `CAJA_CERRADA`** en `vender`, `anular_venta` y `pedir_anulacion`: enseñar el mensaje tal cual y volver a pedir `tienda_hoy()`.
+> 4. **Panel, cierres de caja:** en cada cierre, **`actualizado: { en, texto, antes }`** o `null`. Pintar `texto` («Actualizado después del cierre, a las 20:40») junto al cierre; `antes` son las cifras que había al cerrar. Las demás cifras ya son las actualizadas (§9.17).
 
 > **Cambios en 1.58 (T-0046 · punto 10) — para Lovable (panel).** 🧪 = solo en pruebas. En `cierres_caja()`, cada cierre de `cierres` y de `sin_revisar` trae **`franquicia`**: `true` o `false`. Usarlo para pintar las franquicias en su color, en las barras y en la tabla de tiendas. No mirar el nombre de la tienda (§9.17). Lo demás, igual.
 
@@ -1413,6 +1419,7 @@ Todo lo de la tableta para hoy, de una vez. Si la jornada de hoy no existe, la c
 - **Tarea 30c:** `pedidos` (§9.22).
 - **Tarea 31:** `atascados`, `ofertas_atascados`, `atascados_pedidos` y `promociones` (§9.23).
 - **T-0021 · Tarea 49:** `ventas_activas` (`true`/`false`): si la tienda apunta las ventas en la tablet (§9.27).
+- **T-0036 🧪:** `caja: { hasta, cerrada, texto }` (`null` sin ventas en la tablet): hasta qué hora se vende hoy y si la caja ya está cerrada (§9.27).
 - **T-0021 · Tarea 50:** con `ventas_activas: true`, `tareas` trae la tarea «Recuento de cajas» (`tipo: "recuento_cajas"`) y el punto del cierre de caja se cuadra con la Z (§9.28).
 
 ### 9.2 Objeto tarea de la tienda 🧪
@@ -1506,6 +1513,7 @@ Cierra el aviso (`tienda_hoy().avisos[].id`) y anota quién lo leyó (el de `en_
 | Código | Qué hace la pantalla |
 | --- | --- |
 | `TODAVIA_NO` | Mostrar el mensaje («Esta tarea es desde las …»). Con `se_puede_marcar` no debería salir. |
+| `CAJA_CERRADA` (T-0036 🧪) | Son las 21:30 o más: no se hacen ni se anulan ventas de hoy. Mostrar el mensaje y pedir `tienda_hoy()` (§9.27). |
 | `SIN_PERSONA` | Pedir «¿Quién eres?» (`personas`), llamar a `empezar_turno` y repetir lo que se iba a marcar. |
 | `YA_COMPARTIDO` | Mostrar el mensaje; ofrecer «Hoy no he podido» o dejarlo. |
 | `FECHA_PASADA` | Mostrar junto a la fecha y dejar corregir. |
@@ -1613,6 +1621,10 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
     - **Si falta el cierre de alguna tienda que abría,** `null`. Hoy, hasta que cierren todas.
   - **`revisada`** (T-0046 🧪), en cada cierre: `{ por, en }` o `null`.
   - **`sin_revisar`** (T-0046 🧪): los cierres con `coincide: false` sin revisar, de cualquier día, los más nuevos primero y con los mismos campos que `cierres`. No depende de `desde` ni `hasta`; con `tienda_id`, solo los de esa tienda. Son los de «Para decidir».
+  - **`actualizado`** (T-0036 🧪), en cada cierre: `{ en, texto, antes: { z, ventas, efectivo, tarjeta, glovo } }` o `null`. La tienda vendió o anuló después de cerrar la caja y el cierre se ha rehecho. `en`: cuándo, la última vez. `antes`: lo que había al cerrar. `z`, `ventas`, `efectivo`, `tarjeta`, `glovo`, `vendido`, `comparacion` y los totales ya van con lo nuevo. Sale también en `sin_revisar` y en `resumen_tienda().cierre_caja`.
+    - `coincide` y `motivo` no cambian: son lo que dijo la tienda al cerrar.
+    - `revisada` pasa a `null` si cambia la Z (la regla de siempre de «Marcar revisada»). Si solo cambia Glovo, sigue revisada.
+    - Si la tienda vuelve a cuadrar la caja, es un cierre nuevo: `actualizado: null`.
 - **`marcar_caja_revisada({ tienda_id, fecha })`** (T-0046 🧪): guarda quién y cuándo; repetirla no cambia nada. Si la tienda vuelve a cuadrar esa caja y cambia la Z, si coincide o el motivo, hay que revisarla otra vez. **Salida:** `{ cierre, sin_revisar }`. **Errores:** `NO_ENCONTRADO` (no hay cierre ese día), `ESTADO_NO_VALIDO` (la caja cuadra o se apuntó a mano), `NO_AUTORIZADO`.
   - **Dónde** (Tarea 33): en el menú «Tiendas», «Cierres de caja», todos juntos con el total de cada día; y en el dashboard de cada tienda (§9.24).
 - **`incidencias_tiendas()`:** `{ incidencias: [{ id, tienda_id, tienda, opcion, texto, fecha, a_las, estado, cerrada_en, nota }] }`: las abiertas primero y las cerradas de la última semana. `opcion`: `"falta_reposicion"` (Tarea 28); desde la Tarea 30, `"sin_producto"`, `"descuadre"`, `"comentario_cliente"` y `"otros"` (§9.20); y desde la Tarea 30b, `"falta_envio"` (§9.21); y desde la Tarea 31, `"atascado"`, con el objeto `atascado` (§9.23; `null` en las demás); y desde la T-0043 🧪, `"recogida_sin_stock"` («Portugalete no tenía Saphire Kush 10 gr en la app y se ha recogido 1»; si tenía menos, «… solo tenía 1 de … en la app y se han recogido 3»), que la tienda no ve en `tienda_hoy()`. Por ejemplo, `"falta_reposicion"` («Falta en la bolsa del reparto del 18/12: 1x V2 4g; Material: Rollos de TPV. La caja venía abierta (Nombre)»). Es el aviso en la app: mostrarlas en el panel.
@@ -1848,12 +1860,13 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - **Stock de la tienda** (por producto y formato): las cajas vendidas o regaladas (también las de los packs) restan; **las pendientes no restan hasta que se entregan**. No bloquea nunca, aunque quede en negativo.
 - **`id_cliente`** (uuid generado en la pantalla al pulsar «Cobrar»): repetir la misma llamada devuelve la misma venta con `ya_guardada: true`, sin repetirla.
 - `venta`: el objeto de venta (abajo). `resumen`: los totales del día (abajo).
-- Errores: los de `precio_venta`, `DATOS_NO_VALIDOS` (falta `cliente` con cajas pendientes: «Hay cajas pendientes de entregar: escribe el nombre del cliente para apartarlas.»), `SIN_PERSONA`, `SIN_JORNADA`, `NO_AUTORIZADO`.
+- **`aviso_efectivo`** (T-0036 🧪): `null` o lo que hay que hacer con la bolsa del efectivo (abajo, «Después del cierre de caja»). Repetir la misma llamada devuelve el mismo aviso.
+- Errores: los de `precio_venta`, `DATOS_NO_VALIDOS` (falta `cliente` con cajas pendientes: «Hay cajas pendientes de entregar: escribe el nombre del cliente para apartarlas.»), `CAJA_CERRADA` (desde las 21:30), `SIN_PERSONA`, `SIN_JORNADA`, `NO_AUTORIZADO`.
 
 **Objeto venta**
 ```
 { id, fecha, hora: "12:05", nombre /* quién vendió */, forma_pago, forma_pago_texto: "Tarjeta/Bizum", total, total_texto, cliente,
-  estado: "valida" | "anulada" | "anulacion_pedida", motivo_anulacion, corrige_a,
+  estado: "valida" | "anulada" | "anulacion_pedida", motivo_anulacion, corrige_a, tras_cierre, aviso_efectivo /* T-0036 */,
   lineas: [ { id, tipo, texto, importe, pendiente, entrega, cajas: [ { id, texto, pendiente, entrega } ] | null } ] }
 ```
 - `texto` de cada línea, listo para enseñar, con cómo va la caja si quedó pendiente: «… — pendiente de entregar a Ana», «… — entregada el 15/12» (y la variedad que se dio, si fue otra: «(Lemon)»), «… — pendiente anulada».
@@ -1870,6 +1883,14 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - `motivo`: **al menos 10 letras** (si no, `MOTIVO_OBLIGATORIO` «Explica por qué se anula (10 letras como mínimo).»), 200 caracteres como mucho.
 - La venta no se borra: queda `anulada`, deja de contar en los totales, **vuelve al stock lo que restó** y sus cajas pendientes sin entregar quedan anuladas.
 - Errores: `ESTADO_NO_VALIDO` («Esta venta ya está anulada.», «Esta venta es de otro día: pide la anulación a Administración.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
+
+**Después del cierre de caja** (T-0036 🧪, propietario, 30/12/2026 y 01/01/2027; todas las tiendas):
+- **Hasta las 21:30** (ajuste `hora_fin_ventas`, el mismo para todas y todos los días) se vende y se anula aunque la caja ya esté cuadrada. El cierre de ese día se rehace solo con los totales de la app: Z, nº de ventas, efectivo, tarjeta y Glovo. Queda marcado para Administración (`actualizado`, §9.17).
+- **`aviso_efectivo`**, en `vender`, en `anular_venta` y en el objeto venta: si la venta es en efectivo y se hizo después del cierre, «Mete también estos 26,00 € en la bolsa del efectivo.»; si se anuló después del cierre, «Saca estos 26,00 € de la bolsa del efectivo.». Si no, `null`. **En las franquicias, siempre `null`:** no se controla el efectivo (propietario, 01/01/2027). `tras_cierre` en la venta: se hizo o se anuló después del cierre.
+- **Desde las 21:30**, `CAJA_CERRADA`: «La caja de hoy está cerrada desde las 21:30. Ya no se pueden hacer ventas.» Anular una venta de hoy, tampoco: «… Mañana puedes pedir la anulación a Administración.» Entregar pendientes sí se puede: no mueve dinero.
+- **`caja`** en `tienda_hoy()` y en `mis_ventas()` (en esta, `null` si no es hoy): `{ hasta, cerrada, texto }`.
+- El stock sigue las reglas de siempre (§9.28, «Ventas después del recuento»).
+- Un cierre apuntado a mano (`coincide: null`) no se toca.
 
 **`pedir_anulacion(id_cliente, venta_id, motivo, venta_correcta?)`** (tablet, ventas de días anteriores) → `mis_ventas(fecha de esa venta)`
 - `motivo`, como en `anular_venta`. `venta_correcta` (opcional): `{ lineas, forma_pago, importe_glovo?, cliente? }`, como en `vender`; se calcula al pedirlo y se guarda así. Si tiene un error, viene el del cálculo con **`en: "venta_correcta"`**.
@@ -1936,7 +1957,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **`cuadrar_caja(elemento_id, coincide, motivo?)`** (tablet) → `tienda_hoy()`
 - `coincide: true` («Sí, coincide») o `false` («No coincide», con **`motivo` de 10 letras como mínimo**, 200 caracteres como mucho).
 - Guarda en `cierres_caja` los totales de la app en ese momento (`z`, `ventas`, `efectivo`, `tarjeta`, `glovo`), `coincide` y `motivo`; la Z real del TPV no se apunta. El punto queda hecho con todo en `datos`. Se puede corregir (volver a llamar) mientras la tarea siga abierta.
-- **El efectivo que espera «Recibe la bolsa» al día siguiente** (§9.11) es el efectivo de las ventas de la app.
+- **El efectivo que espera «Recibe la bolsa» al día siguiente** (§9.11) es el efectivo de las ventas de la app, también las de después del cierre (T-0036 🧪).
 - Errores: **`RECUENTO_PENDIENTE`** («Haz primero el recuento de cajas.», con `tarea_id` del recuento), `DATOS_NO_VALIDOS` («Di si el cierre de caja coincide con la Z.»), `MOTIVO_OBLIGATORIO`, `TODAVIA_NO`, `SIN_PERSONA`, `ESTADO_NO_VALIDO`, `NO_ENCONTRADO`.
 
 **Recuento conjunto: Rentería y Donosti** (T-0026, propietario, 22/12/2026; solo cuando las dos tienen ventas en la tablet): un solo stock, GIPUZKOA.
