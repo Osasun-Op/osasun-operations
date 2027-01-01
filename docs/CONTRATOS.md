@@ -1,6 +1,12 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.60 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.61 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.61 (T-0047) — para Lovable (panel y ventana de preparar).** 🧪 = solo en pruebas. Ver lo que vende y lo que tiene cada tienda (decisión del propietario, 01/01/2027). La app enseña los datos y no propone cantidades. Nada de lo que ya había cambia de forma.
+> 1. **Ventana «Preparar reparto», «Modificar reparto», «Preparar envío» y «Reposición extra»** (la misma para el operario y Administración): al abrirla, llamar a la función nueva **`ventas_stock_tiendas()`** a la vez que a `catalogo()`. Junto a cada producto de cada tienda, pintar `texto` tal cual: «Vende 2,3 · tiene 4» o, en el envío, «Vende 5 a la semana · tiene 7».
+>    - Se busca así: `datos.reparto[tienda.id][producto.clave].texto` (también en la reposición extra) o `datos.envio[tienda.id][producto.clave].texto`, con la `tienda` y el `producto` de `catalogo()`.
+>    - Si falla o no está la clave, no se pinta nada y la ventana funciona igual. No esperar a esta llamada para dejar usar la lista. No rellenar los contadores con estos números. Detalle en §3.14 bis.
+> 2. **Panel, «Una tienda»:** `resumen_tienda()` trae **`stock`** (lo que tiene ahora, por categorías, también lo que está a 0), **`ventas`** (las de ese día, el mismo objeto de «Mis ventas», la última primero y con las anuladas) y **`resumen_ventas`** (§9.24). Con `stock.texto`, enseñarlo encima de la lista: es el stock conjunto de Donosti y Rentería.
 
 > **Cambios en 1.60 (T-0038) — para Lovable (operario).** 🧪 = solo en pruebas. En el recuento del almacén, una bajada grande pide explicación (decisiones del propietario, 30/12/2026 y 01/01/2027). Para el responsable y el ayudante, en todos los recuentos. Detalle en §3.23.
 > 1. **Al guardar la segunda vuelta** (cajas o gramos) puede llegar `MOTIVO_OBLIGATORIO` con **`lineas`**: las que necesitan explicación. No se ha guardado nada. Por cada una, enseñar su `pregunta` tal cual, un hueco para escribir y un botón para volver a contarla. No borrar lo ya contado.
@@ -458,6 +464,7 @@
 | `iniciar_tarea` · `terminar_tarea` · `anotar_motivo` | BD | ✔ | — | ✅ Tarea 2 |
 | `iniciar_elemento` · `terminar_elemento` · `marcar_cajas` | BD | ✔ | — | ✅ Tarea 3 |
 | `anadir_tarea` | BD | ✔ | — | 🧪 T-0030 (§3.26) |
+| `ventas_stock_tiendas` | BD | ✔ | ✔ | 🧪 T-0047 (§3.14 bis) |
 | `marcar_caja_revisada` · `marcar_aviso_visto` · `prevision_stock` | BD | — | ✔ | 🧪 T-0046 (§9.17, §4.9 y §4.10) |
 | `resolver_sin_granel` | BD | ✔ | — | ✅ Tarea 16 |
 | `catalogo` · `guardar_reparto` | Servidor | ✔ | ✔ | ✅ Tarea 10 |
@@ -800,6 +807,24 @@ Guarda el reparto (o el envío) preparado con la lista. **Sustituye a `pegar_rep
 | `SIN_GRANEL` | Envío (Tarea 17, R1e) y reposición extra (T-0039 🧪): algo hay que hacerlo y no tiene granel o, con el stock de la app, se pide más de lo que se puede llevar (§3.25). `mensaje`: una línea por referencia; `referencias: [{ destino_id, destino, producto, formato, pedido, hay, mensaje }]`, con lo pedido para ese destino y lo máximo que se puede mandar con las cajas que hay (si dos destinos piden lo mismo, las cajas se las llevan los primeros, en su orden). La pantalla ofrece «Dejarlo en `hay`» o «Quitarlo» y vuelve a calcular. |
 | `REPARTO_NO_CALCULADO` | No debería pasar: la lista era válida pero R1 no la acepta. Avisar a Administración. |
 | `NO_AUTORIZADO` · `ERROR_INTERNO` | Como siempre. |
+
+### 3.14 bis `ventas_stock_tiendas()` 🧪 (T-0047)
+Lo que vende y lo que tiene cada tienda de cada producto, para decidir qué marcar en el reparto, el envío o la reposición extra (decisión del propietario, 01/01/2027). Solo lee, de la base de datos: no lee la hoja ni guarda nada.
+- **Quién:** el operario y Administración. Una tienda, `NO_AUTORIZADO`.
+- **Entrada:** ninguna. Es siempre para hoy, como `guardar_reparto`.
+- **Salida:**
+```
+{ fecha: "2027-04-12",
+  reparto: { "<id de la tienda>": { "<clave>": { vende: 2.3, tiene: 4, texto: "Vende 2,3 · tiene 4" } } },
+  envio:   { "<id de la tienda>": { "<clave>": { vende: 5, tiene: 7, texto: "Vende 5 a la semana · tiene 7" } } } }
+```
+- Las tiendas son las de `catalogo().tiendas.reparto` y `.envio`, por su `id`. La `<clave>` es la de `catalogo().productos[].clave` («V2|4 gr»). Están todos los productos, también los que no se venden (0).
+- **`vende`**, con un decimal como mucho:
+  - **Reparto y reposición extra:** la media de lo vendido en esa tienda el mismo día de la semana que hoy, en las 4 semanas anteriores. **El viernes**, la de los viernes más la de los sábados. Los días que la tienda estuvo cerrada (`dias_cerrados`) no cuentan en la media.
+  - **Envío:** lo de las 4 semanas anteriores ÷ 4.
+  - Cuentan las ventas, los regalos y las entregas de pendientes, sin las anuladas: lo mismo que en el +35 %. Lo de hoy no entra.
+- **`tiene`:** el stock de ahora de la tienda según la app, sin lo que va de camino. GIPUZKOA, Donosti y Rentería juntas. Puede ser negativo («tiene −2»).
+- Con `stock_almacen_activo` en `false`, `catalogo()` da los nombres de la hoja y las claves pueden no coincidir: no se pinta nada.
 
 ### 3.15 `reparto_de_hoy_detalle(tipo)` ✅ (Tarea 10)
 Las líneas del reparto (o del envío) de hoy, para abrir «Modificar reparto» con la lista rellena y para volver a copiar el texto de WhatsApp.
@@ -1750,9 +1775,14 @@ Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8, «Panel de Administraci
   "incidencias": [ /* §9.20 */ ], "atascados": [ /* objeto atascado, §9.23 (solo los abiertos) */ ],
   "avisos": [ { "id": "…", "texto": "…", "fecha": "…", "de": "Administración" } ],
   "peticiones": [ /* §9.15, solo las pendientes */ ], "pedidos": [ /* §9.22 */ ],
-  "cierre_caja": { "fecha": "2026-12-14", "z": 812.4, "ventas": 37, "efectivo": 120, "glovo": 15.5, "por": "…", "es_de_ese_dia": false }
+  "cierre_caja": { "fecha": "2026-12-14", "z": 812.4, "ventas": 37, "efectivo": 120, "glovo": 15.5, "por": "…", "es_de_ese_dia": false },
+  "stock": { "conjunto": false, "texto": null,
+             "cajas": [ { "categoria": "…", "lineas": [ { "producto_id": "…", "formato_id": "…", "producto": "V2", "formato": "4 gr", "texto": "V2 4 gr", "cajas": 6 } ] } ] },
+  "ventas": [ /* objeto venta, §9.27 */ ], "resumen_ventas": { /* resumen del día, §9.27 */ }
 }
 ```
+- **`stock`** (T-0047 🧪): lo que tiene **ahora** la tienda (también al mirar un día pasado), en el orden del catálogo. Todos los productos y formatos activos, también a 0. Es la cuenta de siempre de la venta y el recuento. En Donosti y Rentería, el de las dos: `conjunto: true` y `texto: "Stock de Gipuzkoa: Donosti y Rentería juntas."`; en las demás, `texto: null`.
+- **`ventas` y `resumen_ventas`** (T-0047 🧪): las ventas de ese día y su resumen, iguales que `mis_ventas()` (§9.27): la última primero, con las anuladas y su `estado`. Solo para ver: aquí no se anula. En Donosti y Rentería, las de esa tienda. Vacío (`[]`) si no hay. Pueden venir también con `abre: false`.
 - **`abre: false`:** enseñar solo `motivo`. Puede ser:
   - «Ese día no abre»;
   - «Ese día la tienda está cerrada (lo ha marcado Administración)»;
@@ -1766,7 +1796,6 @@ Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8, «Panel de Administraci
 - **Lo abierto:** las mismas listas que ve la tienda en la app. `atascados` solo trae los abiertos (ofrecidos, con Administración, en promoción o por recoger).
 - **Cierre de caja:** el de ese día o, si no lo hay, el último de los 60 días anteriores. `es_de_ese_dia` dice cuál es. En las franquicias, `efectivo` y `glovo` vienen vacíos.
 - **Errores:** `NO_ENCONTRADO` (no es una tienda), `DATOS_NO_VALIDOS` (un día que viene) y `NO_AUTORIZADO`.
-- **Las ventas**, con el bloque 2.
 
 ### 9.25 Marcas en las pestañas del panel: `tiendas().centros[].marcas` · `marcar_tienda_vista(tienda_id)` 🧪 (Tarea 33)
 Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8 v1.62, «Marcas en las pestañas»). **Sustituyen al «resumen del día»:** no hay aviso ni correo al cerrar.
