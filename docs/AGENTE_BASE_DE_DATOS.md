@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.14 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.15 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,23 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0037 (descuento de empleado en la venta), en el PR #85, que se fusiona con el «sí» del propietario a ese PR. La T-0047 está fusionada (PR #84). Solo en pruebas; producción espera.
+T-0047 · ampliación (ventas de toda la categoría al preparar el reparto), en el PR #86, que se fusiona con el «sí» del propietario a ese PR. La T-0037 está fusionada (PR #85). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0037 (PR #85; solo en pruebas, producción espera): descuento de empleado en la venta
+## 7.0 T-0047 · ampliación (PR #86; solo en pruebas, producción espera): ventas de toda la categoría
+
+**Encargo (propietario, 01/01/2027):** en las categorías cuyas variedades van cambiando, lo que vende cada variedad engaña. Al preparar el reparto, el envío o la reposición extra, ver lo que vende toda la categoría.
+
+**Lo hecho** (migración `20270101195426_ventas_por_categoria`, solo en `motor.ventas_stock_tiendas_json`):
+1. **`categorias`**, nueva: por tienda, categoría con «se produce por categoría» y formato, `vende`, `tiene` y `texto` (`REGLAS_CALCULO.md` §7.14, punto 7).
+2. **Sus variedades:** `texto` pasa a «Tiene 3». `vende` y `tiene` no cambian.
+3. **Sin cambios:** los demás productos, `catalogo`, `guardar_reparto`, el cálculo, el +35 % y R4.
+4. **Pruebas:** la SQL 79.
+
+---
+
+## 7.0 T-0037 (fusionada en el PR #85; solo en pruebas, producción espera): descuento de empleado en la venta
 
 **Encargo (propietario, 30/12/2026 y 01/01/2027):** poder meter el descuento de empleado en una venta de la tablet. Siempre el 30 %, en productos sueltos y en packs.
 
@@ -1622,3 +1634,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.12 | 01/01/2027 | T-0038 (bajada grande en el recuento del almacén), en el PR #83. La T-0036 está fusionada (PR #82). |
 | 2.13 | 01/01/2027 | T-0047 (ventas y stock de las tiendas), en el PR #84. La T-0038 está fusionada (PR #83). |
 | 2.14 | 01/01/2027 | T-0037 (descuento de empleado en la venta), en el PR #85. La T-0047 está fusionada (PR #84). |
+| 2.15 | 01/01/2027 | T-0047 · ampliación (ventas de toda la categoría al preparar el reparto), en el PR #86. La T-0037 está fusionada (PR #85). |
