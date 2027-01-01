@@ -1,6 +1,13 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.61 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.62 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.62 (T-0037) — para Lovable (tablet de las tiendas; y el panel, para enseñarlo).** 🧪 = solo en pruebas. Descuento de empleado en la venta (decisión del propietario, 30/12/2026 y 01/01/2027). Nada de lo que ya había cambia de forma: sin `empleado`, todo sigue igual.
+> 1. **Tablet, al cobrar:** si `catalogo_venta().descuento_empleado` no es `null`, un interruptor con su `texto` («Descuento de empleado (30 %)»), apagado en cada venta nueva. El porcentaje sale siempre de ahí: no escribirlo en la pantalla. Con Glovo se esconde y se apaga.
+> 2. Encendido, mandar **`empleado: true`** en `precio_venta` y en `vender`. El total ya viene con el descuento: la tablet no calcula nada. Debajo de las líneas, `descuento_empleado.texto`: «Descuento de empleado (30 %): 93,00 € → 65,10 €». Las líneas siguen con su precio de siempre.
+> 3. **«Mis ventas», el panel de la tienda y las anulaciones pedidas:** en cada venta, `descuento_empleado` (`null` si es normal). Si viene, etiqueta «Empleado» y su `texto`.
+> 4. **Cierre de caja** (tablet, `caja.totales.empleado`) **y «Cierres de caja»** del panel (`cierres[].empleado`): si no es `null`, su `texto`: «2 ventas de empleado: 58,10 € (descuento, 24,90 €)». La Z ya va con el descuento.
+> 5. **«Pedir anulación» con la venta correcta:** el mismo interruptor, `venta_correcta.empleado: true`.
 
 > **Cambios en 1.61 (T-0047) — para Lovable (panel y ventana de preparar).** 🧪 = solo en pruebas. Ver lo que vende y lo que tiene cada tienda (decisión del propietario, 01/01/2027). La app enseña los datos y no propone cantidades. Nada de lo que ya había cambia de forma.
 > 1. **Ventana «Preparar reparto», «Modificar reparto», «Preparar envío» y «Reposición extra»** (la misma para el operario y Administración): al abrirla, llamar a la función nueva **`ventas_stock_tiendas()`** a la vez que a `catalogo()`. Junto a cada producto de cada tienda, pintar `texto` tal cual: «Vende 2,3 · tiene 4» o, en el envío, «Vende 5 a la semana · tiene 7».
@@ -1646,6 +1653,7 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
 ### 9.17 Administración: `cierres_caja` · `incidencias_tiendas` · `cerrar_incidencia_tienda` · `descartar_peticion_tienda` 🧪 (Tarea 28)
 - **`cierres_caja(desde?, hasta?, tienda_id?)`:** `{ cierres: [{ fecha, tienda_id, tienda, z, ventas, efectivo, glovo, por, guardado_en, tarjeta, coincide, motivo }] }`, los más nuevos primero (por defecto, la última semana). Lectura preparada para el panel (Tarea 30).
   - **`tarjeta`, `coincide` y `motivo`** (T-0021 · Tarea 50 🧪): en las tiendas con ventas en la tablet, la tarjeta de la app, si la tienda dijo que coincidía con la Z y, si no, por qué (§9.28). En los cierres apuntados a mano, `null`.
+  - **`empleado`** (T-0037 🧪), en cada cierre: las ventas de empleado de ese día en esa tienda, como en el resumen del día (§9.27), o `null`. Sale también en `sin_revisar` y en `resumen_tienda().cierre_caja`.
   - **`totales`** (Tarea 33): `[{ fecha, propias: { z, ventas, efectivo, glovo, cierres, faltan }, franquicias: { z, ventas, cierres, faltan } }]`, un día por elemento y los más nuevos primero.
     - **Qué días salen:** los días en que abría alguna tienda o hay algún cierre.
     - **`faltan`:** `[{ tienda_id, tienda }]`, las tiendas de ese grupo que abrían ese día (con su horario y sin día cerrado) y no tienen cierre. Hoy, solo las que ya han pasado una hora de su hora de cierre (Tarea 40 🧪; antes, su hora de cierre). Enseñar «Falta [tienda]».
@@ -1861,10 +1869,11 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 
 **`catalogo_venta()`** (tablet) → lo que se puede vender ahora, en su orden:
 ```
-{ categorias: [ { id, nombre, productos: [ { id, nombre, formatos: [ { formato_id, nombre, precio, precio_complemento } ] } ] } ],
+{ descuento_empleado /* T-0037 */, categorias: [ { id, nombre, productos: [ { id, nombre, formatos: [ { formato_id, nombre, precio, precio_complemento } ] } ] } ],
   regalos:    [ { producto_id, nombre, categoria, formatos: [ { formato_id, nombre } ] } ],
   packs:      [ { id, nombre, precio, cajas: [ { formato_id, categoria, formato, cantidad, fija, producto_id, variedades: [ { producto_id, nombre } ] } ] } ] }
 ```
+- **`descuento_empleado`** (T-0037 🧪): `{ pct: 30, texto: "Descuento de empleado (30 %)" }`, o `null` si no está puesto en la configuración (entonces no se enseña el botón).
 - `categorias`: solo categorías activas con productos **a la venta**, y de cada uno sus formatos activos con precio (`precio_complemento`: `null` si no tiene).
 - `regalos`: los productos **solo regalo**. Los productos a la venta también se pueden regalar (con sus formatos de `categorias`).
 - `packs`: los activos. Cada caja dice su categoría y formato y **cuántas** lleva (`cantidad`); `variedades` son las que se pueden elegir para esa caja. Nada desactivado sale.
@@ -1886,9 +1895,16 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - Si no, **las dos más caras van a precio normal** y el resto a complemento (2g = 13; 2g + 2g = 26; 2g × 3 = 36).
 - Los regalos no cuentan. Una caja pendiente cuenta como las demás. En Glovo no se calcula.
 
-**`precio_venta(lineas, forma_pago, importe_glovo?)`** (tablet) → el cálculo, **sin guardar nada**, para ir enseñando el total:
+**Descuento de empleado** (T-0037 🧪; propietario, 30/12/2026 y 01/01/2027): con `empleado: true`, el total de la venta (cajas sueltas y packs, con el precio de complemento ya aplicado) baja el porcentaje de la configuración (`descuento_empleado`, 30), redondeado a céntimos.
+- Las líneas no cambian: cada una lleva su precio de siempre y el descuento va aparte. La suma de las líneas es `sin_descuento`.
+- **`descuento_empleado`**, en `precio_venta`, en el objeto venta y en la venta correcta de una anulación pedida: `null` si es una venta normal, o `{ pct: 30, sin_descuento: 93, sin_descuento_texto: "93,00 €", descuento: 27.9, descuento_texto: "−27,90 €", texto: "Descuento de empleado (30 %): 93,00 € → 65,10 €" }`.
+- La venta guarda el porcentaje aplicado: si luego cambia en la configuración, lo vendido no cambia.
+- El stock, los regalos, las pendientes y las anulaciones, como en cualquier venta. Cuenta en la Z, en lo vendido, en la comparación del panel y después del cierre, con el total ya descontado.
+- **Con Glovo no va:** `DATOS_NO_VALIDOS` «El descuento de empleado no va con Glovo.».
+
+**`precio_venta(lineas, forma_pago, importe_glovo?, empleado?)`** (tablet) → el cálculo, **sin guardar nada**, para ir enseñando el total:
 ```
-{ forma_pago, importe_glovo, cliente, total, hay_pendientes,
+{ forma_pago, importe_glovo, cliente, total, descuento_empleado /* T-0037 */, hay_pendientes,
   lineas: [ { indice, tipo, producto_id, formato_id, pack_id, cantidad, pendiente, precio, precio_complemento,
               unidades_complemento, importe, texto, cajas?: [ { producto_id, formato_id, pendiente, texto, fija } ] } ] }
 ```
@@ -1897,7 +1913,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - **`forma_pago`**: `"efectivo"`, `"tarjeta"` (en pantalla «Tarjeta/Bizum») o `"glovo"`. **Glovo** necesita `importe_glovo` (mayor que 0): el total es ese importe y las líneas van sin precio (`importe: null`, `texto` sin euros). Con las otras dos, `importe_glovo` va vacío.
 - Errores: `DATOS_NO_VALIDOS` (con `linea`: la posición, desde 1, de la línea que hay que corregir, cuando es de una línea) y `CANTIDAD_FUERA_DE_RANGO` (con `linea`). Mostrar el mensaje tal cual. Algunos: «Ese producto no está a la venta en ese formato.», «El pack «X» lleva 2 cajas: elige la variedad de cada una.», «En el pack «X», cada caja tiene que ser de su categoría y formato.», «Con Glovo, escribe el importe del pedido.».
 
-**`vender(id_cliente, lineas, forma_pago, importe_glovo?, cliente?)`** (tablet, botón «Cobrar») → `{ venta, resumen, ya_guardada }`
+**`vender(id_cliente, lineas, forma_pago, importe_glovo?, cliente?, empleado?)`** (tablet, botón «Cobrar») → `{ venta, resumen, ya_guardada }`
 - Guarda la venta con la tienda, la fecha y la hora, quién está en turno, la forma de pago, el total y cada línea con **el precio aplicado** (normal o de complemento) y su importe: si luego cambia el catálogo, la venta guardada no cambia. Las cajas de un pack cuelgan de su línea a 0 €.
 - **Stock de la tienda** (por producto y formato): las cajas vendidas o regaladas (también las de los packs) restan; **las pendientes no restan hasta que se entregan**. No bloquea nunca, aunque quede en negativo.
 - **`id_cliente`** (uuid generado en la pantalla al pulsar «Cobrar»): repetir la misma llamada devuelve la misma venta con `ya_guardada: true`, sin repetirla.
@@ -1908,13 +1924,15 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 **Objeto venta**
 ```
 { id, fecha, hora: "12:05", nombre /* quién vendió */, forma_pago, forma_pago_texto: "Tarjeta/Bizum", total, total_texto, cliente,
+  descuento_empleado /* T-0037 */,
   estado: "valida" | "anulada" | "anulacion_pedida", motivo_anulacion, corrige_a, tras_cierre, aviso_efectivo /* T-0036 */,
   lineas: [ { id, tipo, texto, importe, pendiente, entrega, cajas: [ { id, texto, pendiente, entrega } ] | null } ] }
 ```
 - `texto` de cada línea, listo para enseñar, con cómo va la caja si quedó pendiente: «… — pendiente de entregar a Ana», «… — entregada el 15/12» (y la variedad que se dio, si fue otra: «(Lemon)»), «… — pendiente anulada».
 - `estado`: `anulacion_pedida` = la tienda ha pedido anularla y Administración aún no ha decidido. `corrige_a`: si es la venta correcta que guardó Administración al aprobar una anulación, la venta a la que corrige.
 
-**Resumen del día** (`resumen`): `{ ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos }`. Las anuladas no cuentan.
+**Resumen del día** (`resumen`): `{ ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos, empleado }`. Las anuladas no cuentan.
+- **`empleado`** (T-0037 🧪): `null` o `{ ventas: 2, total: 58.1, descuento: 24.9, texto: "2 ventas de empleado: 58,10 € (descuento, 24,90 €)" }`. Ya están dentro de la Z, del efectivo y de la tarjeta.
 - **`ventas`**: el nº de ventas que se compara con la Z del TPV: **solo las de efectivo y tarjeta con total mayor que 0** (decisión del propietario, 14/12/2026). **`z`** = efectivo + tarjeta. **Glovo va aparte** (`glovo`, `ventas_glovo`), y las de solo regalos también (`solo_regalos`).
 
 **`mis_ventas(fecha?)`** (tablet, «Mis ventas») → `{ fecha, es_hoy, ventas: [ venta ], resumen }`
@@ -1935,7 +1953,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - Un cierre apuntado a mano (`coincide: null`) no se toca.
 
 **`pedir_anulacion(id_cliente, venta_id, motivo, venta_correcta?)`** (tablet, ventas de días anteriores) → `mis_ventas(fecha de esa venta)`
-- `motivo`, como en `anular_venta`. `venta_correcta` (opcional): `{ lineas, forma_pago, importe_glovo?, cliente? }`, como en `vender`; se calcula al pedirlo y se guarda así. Si tiene un error, viene el del cálculo con **`en: "venta_correcta"`**.
+- `motivo`, como en `anular_venta`. `venta_correcta` (opcional): `{ lineas, forma_pago, importe_glovo?, cliente?, empleado? }`, como en `vender`; se calcula al pedirlo y se guarda así. Si tiene un error, viene el del cálculo con **`en: "venta_correcta"`**.
 - Una sola petición pendiente por venta. `id_cliente`: repetir la misma llamada no la duplica.
 - Errores: `ESTADO_NO_VALIDO` («Esta venta es de hoy: anúlala desde «Mis ventas».», «Ya se ha pedido anular esta venta: la decide Administración.», ya anulada), `MOTIVO_OBLIGATORIO`, `DATOS_NO_VALIDOS`, `NO_ENCONTRADO`, `SIN_PERSONA`.
 
@@ -1949,7 +1967,7 @@ Decisión del propietario (14/12/2026). Todas las tiendas (propias y franquicias
 - Errores: `ESTADO_NO_VALIDO` («Esta caja ya está entregada.», venta anulada), `DATOS_NO_VALIDOS` («Elige una variedad de la misma categoría y formato.»; en una caja fija, «Esta caja es de «Forte»: no se cambia por otra variedad.»), `NO_ENCONTRADO`, `SIN_PERSONA`.
 
 **`solicitudes_ventas_pendientes()`** (panel, Administración) → `{ solicitudes: [ { id, tienda_id, tienda, pedida_en, pedida_por, motivo, venta, venta_correcta } ] }`
-- `venta`: el objeto venta. `venta_correcta`: `null` o `{ forma_pago, forma_pago_texto, total, total_texto, cliente, lineas: [ { texto, cajas } ] }`. La más antigua primero.
+- `venta`: el objeto venta. `venta_correcta`: `null` o `{ forma_pago, forma_pago_texto, total, total_texto, cliente, descuento_empleado, lineas: [ { texto, cajas } ] }`. La más antigua primero.
 
 **`decidir_anulacion(solicitud_id, aprobar, nota?)`** (panel, Administración) → `solicitudes_ventas_pendientes()`
 - `aprobar: true`: la venta queda anulada y, si había venta correcta, se guarda **con la fecha, la hora y la persona de la original**. **El stock no se toca** (son días pasados). `aprobar: false`: la venta sigue como estaba. `nota`: opcional, 200 caracteres como mucho.
@@ -1991,7 +2009,7 @@ recuento: { estado: "contar" | "recontar" | "contado" | "cerrado", a_recontar /*
 **Cierre de caja con los totales de la app.** El punto del cierre de caja (en «Cierre del día» de las propias y en «Cierre de caja» de las franquicias) trae:
 ```
 { id, texto: "Cierre de caja: ¿coincide con la Z?", pide: "cuadrar_caja", …,
-  caja: { totales: { ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos }, espera_recuento: true | false } }
+  caja: { totales: { ventas, efectivo, tarjeta, z, glovo, ventas_glovo, solo_regalos, empleado }, espera_recuento: true | false } }
 ```
 - `totales`: los de la app (§9.27, «Resumen del día»): `ventas` = nº de ventas de efectivo y tarjeta con total mayor que 0; `z` = efectivo + tarjeta. `espera_recuento: true` → el recuento de hoy no está cerrado: enseñar «Haz primero el recuento de cajas.».
 - Un toque (`marcar_punto`) da `FALTAN_DATOS` con `pide: "cuadrar_caja"`; `cerrar_caja` da `ESTADO_NO_VALIDO` con `pide: "cuadrar_caja"`.

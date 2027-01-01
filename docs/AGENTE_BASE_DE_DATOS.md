@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.13 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.14 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,25 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0047 (ventas y stock de las tiendas), en el PR #84, que se fusiona con el «sí» del propietario a ese PR. La T-0038 está fusionada (PR #83). Solo en pruebas; producción espera.
+T-0037 (descuento de empleado en la venta), en el PR #85, que se fusiona con el «sí» del propietario a ese PR. La T-0047 está fusionada (PR #84). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0047 (PR #84; solo en pruebas, producción espera): ventas y stock de las tiendas
+## 7.0 T-0037 (PR #85; solo en pruebas, producción espera): descuento de empleado en la venta
+
+**Encargo (propietario, 30/12/2026 y 01/01/2027):** poder meter el descuento de empleado en una venta de la tablet. Siempre el 30 %, en productos sueltos y en packs.
+
+**Lo hecho** (migración `20270101192024_descuento_empleado`):
+1. **`motor.calcular_venta`** aplica el descuento al final, sobre el total. `total` ya va descontado: por eso la Z, el efectivo, la comparación (T-0046) y las ventas después del cierre (T-0036) no se han tocado.
+2. **`ventas.descuento_empleado` y `ventas.total_sin_descuento`:** el porcentaje aplicado y lo de antes. Las líneas, con su precio de siempre.
+3. **Parámetro nuevo `empleado`** (por defecto, no) en `precio_venta` y `vender`, y en la venta correcta de `pedir_anulacion`. La versión sin él se borra: con dos del mismo nombre, la API no sabría a cuál llamar.
+4. **Se ve** en `venta_json`, en `resumen_ventas` (también en el cierre de la tablet) y en `cierre_caja_json`.
+5. **Configuración `descuento_empleado`** (30). Con 0, 100 o un valor que no es un número, el botón no sale.
+6. **Pruebas:** la SQL 78; la 53, con la forma nueva de las funciones y del resumen.
+
+---
+
+## 7.0 T-0047 (fusionada en el PR #84; solo en pruebas, producción espera): ventas y stock de las tiendas
 
 **Encargo (propietario, 01/01/2027):** en el panel, al abrir una tienda, ver su stock y cada venta del día; y quien prepara el reparto, el envío o la reposición extra, ver lo que vende y lo que tiene cada tienda. Sin proponer cantidades.
 
@@ -1607,3 +1621,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.11 | 01/01/2027 | T-0036 (ventas hasta las 21:30, con la Z del día al día), en el PR #82. La T-0046 está fusionada (PR #80 y #81). |
 | 2.12 | 01/01/2027 | T-0038 (bajada grande en el recuento del almacén), en el PR #83. La T-0036 está fusionada (PR #82). |
 | 2.13 | 01/01/2027 | T-0047 (ventas y stock de las tiendas), en el PR #84. La T-0038 está fusionada (PR #83). |
+| 2.14 | 01/01/2027 | T-0037 (descuento de empleado en la venta), en el PR #85. La T-0047 está fusionada (PR #84). |
