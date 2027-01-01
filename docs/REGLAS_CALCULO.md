@@ -1,6 +1,6 @@
 # OSASUN OPERATIONS — Reglas de cálculo R1, R3 y R4 (especificación V1)
 
-**Versión:** 1.18 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60). T-0031: la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a; §3.4.1, R3-28 a R3-33) y se calcula sola cada vez que llega la tarea (§3.7; prueba SQL 64).
+**Versión:** 1.19 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobada (PR #1). Construida en la Tarea 3: `supabase/functions/_compartido/r1.ts` y `r3.ts`, con sus pruebas (`*_test.ts`). Tarea 4: el envío pegado antes del recuento descuenta el reparto del día (§2.5, R1-22 a R1-24). Tarea 8: el desplegable «¿Quién sale?» manda sobre `SALE:` (§2.3, R1-25 a R1-27). Tarea 10: el reparto se prepara con una lista (§2.9, L-01 a L-09). Tarea 12: pedidos de cliente «coge / haz» al salir la tarea, cajas en camino (salida = bolsas listas) y Nacex hasta las 18:00 (§2.10 y §3.9, P-01 a P-08, C-01 a C-09, R3-21 a R3-23). Tarea 13: peticiones especiales, «Además: …» (§2.9 punto 5, R1-28, R1-29 y L-10). Tarea 14: almacén ahora, cajas en camino con hora y pedidos de tienda que activan el reparto (§2.10, A-01 a A-11, R1-30, R3-24 a R3-27). Tarea 15: el mini se llama MINI 10g (§3.3) y R4, productos con menos de 2 semanas (§4, `r4.ts`, R4-01 a R4-08). Tarea 16: producto sin granel en el reparto (§2.11, `sin_granel.ts`, R1e-01 a R1e-09). Tarea 17: envío sin granel (§2.11, E-01 a E-07). Tarea 29d: «Calcular» del reparto y del envío, solo con la hoja (R1c v1.58; §2.5, §2.10 y §2.11, A-03, A-05, C-06, E-05 y H-01 a H-02). Tarea 38 (T-0010): cajas de otra tienda, el aviso a la tienda de origen y la caja en la lista de la que recibe (§2.11, R1e-10 a R1e-13; prueba SQL 43). T-0017 · Tarea 45: sin granel, de otra tienda solo de las que tienen reparto ese día (§2.11, R1e-14 a R1e-19; prueba SQL 48). T-0024 · parte A: el stock del almacén en la app (movimientos, stock esperado, recuento de lo movido con segunda vuelta, merma y los datos del +35 % de la app), apagado con `stock_almacen_activo` en false (§7, S-01 a S-20; prueba SQL 57). T-0024 · parte B: con el ajuste en true, R1 («Calcular»), R3, R4, sin granel y los pedidos usan los datos de la app con los nombres del catálogo; la producción a mano y los nombres de la hoja con gramos (§7.6, AP-01 a AP-15 en `app_test.ts`; prueba SQL 58). Con false, todo igual. T-0026: Rentería y Donosti, un solo stock (GIPUZKOA): el envío recibido entra en el stock, va de camino hasta que se confirma y el recuento de las dos se suma (§7.8; prueba SQL 59). T-0026, segunda parte: lo recibido en el reparto, «Retirar producto» y los atascados mueven el stock de las tiendas; la bolsa va de camino hasta la reposición (§7.9; prueba SQL 60). T-0031: la producción para el stock pide solo las cajas que salen con el granel que hay (P-R3a; §3.4.1, R3-28 a R3-33) y se calcula sola cada vez que llega la tarea (§3.7; prueba SQL 64).
 
 > Especificación exacta de las reglas que la V1 calcula con datos de Google Sheets: **R1** (texto del reparto), **R3** (stock del almacén +35 %) y **R4** (cobertura a 2 semanas).
 > Lo aprobado en `ESTADO_DEL_SISTEMA.md` §5 se aplica **sin cambios**; donde hacía falta precisar, se indica la decisión y su fecha.
@@ -435,6 +435,8 @@ Una sola cuenta (`supabase/functions/_compartido/r4.ts`, `calcularCobertura`) pa
 ### 4.1 Cuenta
 - Por producto: **«LO QUE HAY EN TOTAL»** frente a **2 × «1 SEMANA NECESIDADES»**, de la fila del nombre en PRINCIPAL. Solo sale si `total < 2 × necesidad` (justo 2 semanas no sale).
 - `semanas = total ÷ necesidad`, con un decimal, hacia abajo.
+- `faltan = 2 × necesidad − total`, redondeado hacia arriba; 0 si ya hay para 2 semanas (T-0046, propietario, 01/01/2027). Ejemplos del 01/01/2027: V2, 2 × 870,5 − 1515 = **226 g**; Pine + Forbidden, 2 × 187,5 − 345 = **30 g**.
+- `unidad`: gramos si el producto se pesa o algún formato va en gramos, y en la materia prima; si no, unidades.
 - **Invernadero e Indoor:** una fila por categoría («Invernadero», «Indoor»), sumando el total y la necesidad de todas sus variedades (las de la pestaña ALMACEN, como en R3).
 - **La hoja tal cual:** sin «almacén ahora» ni cajas en camino. Producir o mandar a una tienda no cambia el total; solo las ventas, que la hoja recoge con el FIN DE DÍA.
 - El total viene por producto, no por formato: `formato` es siempre `""`.
@@ -447,6 +449,8 @@ Una sola cuenta (`supabase/functions/_compartido/r4.ts`, `calcularCobertura`) pa
 
 ### 4.3 Dónde se calcula y cuándo
 Cada vez que el servidor lee la hoja para el reparto, el envío o la lista de stock (varias veces al día), calcula R4 y lo guarda con esa lectura (`lecturas_sheets.cobertura`). `estado_actual().cobertura_baja` enseña la última, con su hora (`datos_leidos_en`). **No se lee la hoja al abrir el panel.** Las lecturas de los pedidos de cliente no la traen.
+
+**La lista completa** (T-0046, propietario, 01/01/2027): con la misma cuenta se guardan también todos los grupos (`cobertura.todos`), no solo los de menos de 2 semanas. La lee `prevision_stock()` para la pantalla «Stock», sin calcular nada. Minis y vapers salen ahí con sus cifras y `avisa: false`: siguen fuera de «menos de 2 semanas». Lo que no se vende sale sin `semanas`.
 
 ### 4.4 Casos de prueba (`r4_test.ts`)
 | # | Datos | Resultado |
@@ -462,6 +466,24 @@ Cada vez que el servidor lee la hoja para el reparto, el envío o la lista de st
 | R4-09 | Materia prima con necesidad 0 | No sale |
 | R4-10 | Un consumible nuevo en su propio bloque, sin formatos ni tiendas («CAJAS ENVÍO», 50/40) | **Sale, 1,2 semanas**, sin tocar nada más |
 | R4-11 | Materia prima con la necesidad vacía | Aviso, como el resto |
+| R4-12 | 345/187,5 y 100/68,3 | Faltan **30** y **37** (36,6 hacia arriba) |
+| R4-13 | Nueve productos, con minis, vapers, uno que no se vende y uno sin recuento | La lista completa, en su orden; los de menos de 2 semanas son los mismos, con las mismas cifras |
+
+## 4 bis. Ventas: comparación con un día normal (T-0046; propietario, 01/01/2027)
+```
+vendido = Z + Glovo                         (franquicias: la Z)
+media   = media de vendido del mismo día de la semana en las 4 semanas anteriores, solo días con cierre
+pct     = (vendido − media) × 100 ÷ media   (entero)
+```
+- Con menos de 2 días con cierre, no hay comparación.
+- **Total (propias, franquicias, red):** media = suma de las medias de sus tiendas. La tienda sin media no entra en ninguno de los dos lados y se dice cuál es (`sin_contar`). Si falta el cierre de una tienda que abría, no hay comparación.
+
+| Caso (prueba SQL 74) | Resultado |
+| --- | --- |
+| Miércoles: 112; los de antes, 100, 120, sin cierre y 80 | Media 100: «12 % más que un miércoles normal» |
+| Franquicia: 237,50; antes, 200 y 300 | Media 250: «5 % menos que un miércoles normal» |
+| Solo un miércoles antes | Sin comparación |
+| Red: 112 + 237,50 y otra tienda con 500 sin media | 349,50 frente a 350: «Igual que un miércoles normal»; `sin_contar`, esa tienda |
 
 ## 5. Propuestas pendientes (no aprobadas)
 

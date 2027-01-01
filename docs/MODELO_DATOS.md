@@ -219,6 +219,14 @@ Tipos en uso: `jornada_generada`, `jornada_preparada`, `tarea_creada`, `tarea_re
 ### 3.15 `lecturas_sheets` ✅
 Cada lectura de `STOCK OSASUN-CLAUDE` ya interpretada: leido_en · motivo (`reparto` · `envio` · `stock` · `pedido`) · persona_id · correcto · error · datos · cobertura. Deja constancia de con qué datos se calculó cada cosa. `cobertura` (Tarea 15): R4, los productos con menos de 2 semanas y los avisos, calculados por el servidor con esa lectura (reparto, envío y stock); el panel enseña la última.
 
+### 3.15 bis T-0046 🧪: columnas de `cierres_caja` y tabla `avisos_vistos`
+| Dónde | Columna | Notas |
+| --- | --- | --- |
+| `cierres_caja` | `vendido` | Calculada: Z + Glovo. |
+| `cierres_caja` | `revisada_por`, `revisada_en` | Quién de Administración marcó revisada una caja que no cuadra, y cuándo. |
+| `avisos_vistos` | `aviso_id` (PK, FK → `registro_eventos`), `persona_id`, `visto_en` | Los avisos de los operarios con «Visto». Se lee solo siendo Administración; se escribe con `marcar_aviso_visto`. |
+| `lecturas_sheets` | `cobertura.todos` | La lista completa de R4 (`REGLAS_CALCULO.md` §4.3). |
+
 ### 3.16 `motor.solicitudes_servidor` ✅
 Solicitudes internas de un solo uso (caducan a los 5 minutos) para llamar a las funciones del servidor desde la base de datos sin claves (pruebas y, en la Tarea 4, tareas programadas). No se publica en la API; RLS con política que no deja ver nada a ningún usuario.
 

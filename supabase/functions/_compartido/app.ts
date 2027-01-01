@@ -62,6 +62,7 @@ export function hojaDeApp(a: DatosApp): DatosHoja {
       orden: ++orden,
       total: textoApp(p.total),
       necesidad: textoApp(p.necesidad),
+      unidad: p.granel !== null || p.formatos.some((f) => f.gramos !== null) ? "g" : "unidades",
     });
     categorias[norm(p.nombre)] = p.categoria;
   }
@@ -69,7 +70,7 @@ export function hojaDeApp(a: DatosApp): DatosHoja {
   for (const m of a.materias_primas ?? []) {
     productos.push({
       nombre: m.nombre, granel: textoApp(m.gramos), formatos: [], conTiendas: false, orden: ++orden,
-      total: textoApp(m.gramos), necesidad: textoApp(m.necesidad),
+      total: textoApp(m.gramos), necesidad: textoApp(m.necesidad), unidad: "g", materiaPrima: true,
     });
   }
   const rotan: Record<string, string[]> = {};

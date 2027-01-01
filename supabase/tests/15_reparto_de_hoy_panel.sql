@@ -48,8 +48,9 @@ begin
     and (r -> 'reparto_de_hoy' ->> 'pegado_por')::uuid = adm
     and r -> 'reparto_de_hoy' ->> 'pegado_por_nombre' = (select nombre from public.personas where id = adm),
     r -> 'reparto_de_hoy' #>> '{}');
-  perform pg_temp.comprobar('Es el mismo objeto que devuelve tarea_activa al operario',
-    r -> 'reparto_de_hoy' = motor.tarea_activa_de(op, '2026-11-18 08:50+01') -> 'reparto_de_hoy');
+  perform pg_temp.comprobar('Es el mismo objeto que devuelve tarea_activa al operario, con el total de cajas (T-0046)',
+    r -> 'reparto_de_hoy' ? 'cajas'
+    and (r -> 'reparto_de_hoy') - 'cajas' = motor.tarea_activa_de(op, '2026-11-18 08:50+01') -> 'reparto_de_hoy');
 
   v_rep := (pg_temp.guardar(j, op, 'h15-2', '2026-11-18 09:10+01') ->> 'reparto_id')::uuid;
   r := motor.estado_actual_de('2026-11-18 09:15+01');

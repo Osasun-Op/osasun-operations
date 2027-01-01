@@ -102,6 +102,11 @@ Deno.test("AP-07 R4 con la app: lo que hay en total (granel + cajas × gramos) f
   assertEquals(r.productos.map((p) => [p.producto, p.semanas]), [["Hash Dos", 0], ["Hash Uno", 0.9], ["Distillate", 1.6]]);
   assertEquals(r.productos.some((p) => p.producto === "Minis"), false);
   assertEquals(r.avisos, []);
+  // T-0046: lo que falta, la unidad y la lista completa («Stock»), con lo que se vende por unidad aparte.
+  assertEquals(r.productos.map((p) => [p.faltan, p.unidad]), [[20, "g"], [188, "g"], [100, "g"]]);
+  assertEquals(r.todos.map((p) => [p.producto, p.unidad, p.tipo, p.avisa]), [
+    ["Hash Dos", "g", "producto", true], ["Hash Uno", "g", "producto", true], ["Minis", "g", "producto", false],
+    ["Distillate", "g", "materia_prima", true], ["Crema", "unidades", "producto", true], ["Invernadero", "g", "producto", true]]);
 });
 
 Deno.test("AP-08 R4 con la app: sin recuento, el aviso dice «sin recuento» y «la app»", () => {

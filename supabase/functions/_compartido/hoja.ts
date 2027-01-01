@@ -30,6 +30,9 @@ export interface Producto {
   /** R4: «LO QUE HAY EN TOTAL» y «1 SEMANA NECESIDADES» de la fila del nombre (sin las columnas, no están). */
   total?: string;
   necesidad?: string;
+  /** R4 (T-0046): en qué se mide el total y si es materia prima. Con la hoja no vienen: se deducen (r4.ts). */
+  unidad?: "g" | "unidades";
+  materiaPrima?: boolean;
 }
 
 /** Línea de CONTEO DE CAJAS TOTAL. */
