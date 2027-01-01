@@ -134,7 +134,7 @@ end;
 $$;
 
 select pg_temp.comprobar('Permisos: las pantallas no pueden llamar a la función nueva ni a las del servidor',
-  not exists (select 1 from unnest(array['motor.pedir_lista_stock(uuid,uuid,timestamptz)', 'public.servidor_stock_app(timestamptz)',
+  not exists (select 1 from unnest(array['motor.pedir_lista_stock(uuid,uuid,timestamptz,boolean)', 'public.servidor_stock_app(timestamptz,boolean)',
                                          'public.servidor_guardar_stock(uuid,uuid,text,uuid,jsonb,jsonb,timestamptz)']) f,
                             unnest(array['anon', 'authenticated']) q where has_function_privilege(q, f, 'execute')));
 

@@ -42,9 +42,10 @@ Deno.serve(async (req) => {
     }
 
     // T-0024 · parte B: con el ajuste del almacén en true, el stock de la app (sin leer la hoja).
+    // T-0030: las referencias que alguien tiene en proceso cuentan como hechas; solo se recalcula lo libre.
     const lectura = await leerStockAlmacen(rpc, () => leerStock(
       Deno.env.get("GOOGLE_CUENTA_TECNICA"), ctx.config.sheets_documento_id, ctx.config.sheets_pestanas,
-    ));
+    ), { p_para_producir: true });
     const lecturaId = await rpc<string>("servidor_guardar_lectura", {
       p_persona: persona, p_motivo: "stock", p_correcto: lectura.ok,
       p_error: lectura.ok ? null : `${lectura.codigo}: ${lectura.detalle}`,
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
     const ajustes = lectura.datos.origen === "app"
       ? []
       : ajustesStock(ctx.almacen ?? { producido: [], salido: [] }, ctx.comprometido?.en_camino ?? []);
-    const r = calcularStock(lectura.datos, { porcentaje: Number(ctx.config.stock_objetivo_pct ?? 35), excluidos }, ajustes);
+    const r = calcularStock(lectura.datos, { porcentaje: Number(ctx.config.stock_objetivo_pct ?? 50), excluidos }, ajustes);
     const leidoEn = new Date().toISOString();
 
     if (ctx.rol !== "operario") {

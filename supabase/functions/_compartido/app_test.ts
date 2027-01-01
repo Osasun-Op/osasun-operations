@@ -172,6 +172,12 @@ Deno.test("AP-10 leerStockAlmacen: con el ajuste en false (o sin respuesta), la 
   assertEquals(await leerStockAlmacen(rpc(null), leer), hoja);
   const app = await leerStockAlmacen(rpc(APP), leer);
   assertEquals([app.ok, app.ok && app.datos.origen, leida], [true, "app", 2]);
+  // T-0030: la producción para el stock pide que lo que alguien tiene en proceso cuente como hecho; lo demás, no.
+  const args: unknown[] = [];
+  const anota = <T>(_n: string, a: Record<string, unknown>) => { args.push(a); return Promise.resolve(APP as T); };
+  await leerStockAlmacen(anota, leer);
+  await leerStockAlmacen(anota, leer, { p_para_producir: true });
+  assertEquals(args, [{}, { p_para_producir: true }]);
 });
 
 Deno.test("AP-11 catalogo con la app: los productos del catálogo con sus formatos (también lo que va por unidad), sin leer la hoja", async () => {

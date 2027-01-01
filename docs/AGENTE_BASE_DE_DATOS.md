@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.07 · **Fecha:** 31/12/2026 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.08 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,27 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0039 (reposición extra a una tienda el mismo día), en el PR #78, que se fusiona con el «sí» del propietario a ese PR. La T-0040 está fusionada (PR #77). Solo en pruebas; producción espera.
+T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79, que se fusiona con el «sí» del propietario a ese PR. La T-0039 está fusionada (PR #78). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0039 (PR #78; solo en pruebas, producción espera): reposición extra a una tienda el mismo día
+## 7.0 T-0030 y T-0044 (PR #79; solo en pruebas, producción espera): segundo operario en el almacén y «He hecho menos»
+
+**Encargo (propietario, 29/12/2026 a 01/01/2027):** desde el lunes 04/01, un ayudante de 9:00 a 12:30 que adelanta cajas y hace el recuento de la mañana. Las cajas, una sola lista para los dos. Y poder decir que se han hecho menos. Caso real: 30/12, V2 10 gr, pedía 20, se hicieron 15 y la app dio por hechas las 20.
+
+**Lo hecho:**
+1. **Migración `20270101121306_segundo_operario`:** columnas (`personas.puesto`, `plantillas_tarea.para`, `tareas.cajas_de`, `tarea_elementos.persona_id`, `jornadas.relevado_en`) y funciones nuevas.
+2. **Migración `20270101121641_segundo_operario_cambios`:** lo que cambia en funciones que ya existían, solo el trozo que cambia. Si una no es la esperada, la migración se para sin aplicar nada.
+3. **Migración `20270101121957_segundo_operario_panel`:** en el panel salen el responsable y el ayudante, no las cuentas de pruebas.
+4. **Cómo ve las cajas el ayudante:** una tarea suya (`clave = 'cajas'`) que enseña la del responsable. Las referencias son las mismas filas: no se copia nada y no hay dos listas que cuadrar.
+5. **`motor.vigilar_almacen`** (cada 5 minutos): las 9:30 sin empezar y la referencia que queda sin apuntar al acabar el turno (15 minutos de margen).
+6. **Servidor (`lista_stock`):** lo que alguien tiene en proceso cuenta como hecho.
+7. **Alta del ayudante:** en `cuentas_autorizadas`, con `"puesto": "ayudante"` y su horario. Se crea al entrar por primera vez con Google. Los nombres y correos no van al repositorio.
+8. **Pruebas:** la SQL 73 (71 comprobaciones) y una del servidor.
+
+---
+
+## 7.0 T-0039 (fusionada en el PR #78; solo en pruebas, producción espera): reposición extra a una tienda el mismo día
 
 **Encargo (propietario, 30/12/2026, y su cambio del 31/12):** poder llevar cajas a una tienda el mismo día, aparte de la bolsa de la mañana. Como un reparto, pero con su botón: solo a las tiendas de cerca, solo lo que se puede hacer de verdad, y la tienda ve «Reposición extra», no «Envíos». El mismo máximo, en los envíos. Caso real: el 28/12, Portugalete y Durango recibieron cajas por la tarde y se sumaron a mano.
 
@@ -1527,3 +1543,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.05 | 31/12/2026 | T-0045 (un regalo pendiente de entregar), en el PR #76. La T-0035 y la T-0043 están fusionadas (PR #75). |
 | 2.06 | 31/12/2026 | T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77. La T-0045 está fusionada (PR #76). |
 | 2.07 | 31/12/2026 | T-0039 (reposición extra a una tienda el mismo día y el máximo en los envíos), en el PR #78. La T-0040 está fusionada (PR #77). |
+| 2.08 | 01/01/2027 | T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79. La T-0039 está fusionada (PR #78). |

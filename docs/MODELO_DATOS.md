@@ -60,6 +60,7 @@ Una fila por usuario de Supabase Auth. Sin credenciales compartidas (§3).
 | centro_id | FK → centros_trabajo | Centro en el que trabaja. Administración: nulo = todos. |
 | telefono | text | El de Administración alimenta el botón de llamada del Pixel. |
 | activo | bool | |
+| puesto 🧪 | `responsable` · `ayudante` | T-0030. Por defecto, `responsable`. Solo cuenta en los operarios del almacén. |
 
 ### 3.3 `horarios` ✅
 Turnos de cada persona por día de la semana (§3: L–J 08:30–13:00 y 15:30–18:30; V 08:30–13:00). Único (persona, día, turno).
@@ -94,6 +95,8 @@ Las tareas del mapa semanal (§4) como configuración. Lista inicial en `PLAN_TE
 | no_terminada | `recalcular` · `sigue_abierta` · `arrastrar` · `nada` | §6.5 (ver §4.6). |
 | modo | `autonoma` · `necesita_aprobacion` | §6.9. |
 | orden, activa | | |
+| para 🧪 | `responsable` · `ayudante` · `los_dos` | T-0030. Para quién es. Por defecto, `responsable`. |
+| hora_ayudante, limite_ayudante 🧪 | time | T-0030. La hora cuando la hace el ayudante (recuento de la mañana, 12:15). |
 
 **Condiciones** (añadir una es una migración):
 - **De estado del día** (se evalúan al generar y cuando cambian): `sale_operario`, `sale_administracion`, `hay_envio`, `no_hay_envio`.
@@ -111,6 +114,7 @@ Un día de trabajo de una persona. **Único (persona, fecha)**: la jornada se ge
 | estado | `abierta` · `cerrada` | Pasa a `cerrada` al generarse el cierre de su último turno. |
 | generada_en | timestamptz | |
 | arrastre_hecho | bool | `false` en una jornada preparada antes de su día (tarea de Administración para otro día): el arrastre se hace al llegar el día (Tarea 4). |
+| relevado_en 🧪 | timestamptz | T-0030. Cuándo pasaron sus tareas al responsable por no haber empezado turno. |
 
 ### 3.6 `tareas` ✅
 Las tareas concretas de una jornada.
@@ -137,6 +141,7 @@ Las tareas concretas de una jornada.
 | creada_por | FK → personas | Nulo = sistema. |
 | id_cliente | uuid único | Para que un reintento al crear no duplique. |
 | creada_en | timestamptz | |
+| cajas_de 🧪 | FK → tareas | T-0030. En la tarea «Producción de cajas» del ayudante (`clave = 'cajas'`), la tarea de la que son las cajas. |
 
 Restricciones: único (jornada, clave) · **una sola tarea `en_curso` por jornada** (índice único parcial).
 
@@ -160,6 +165,7 @@ Referencias de producción, cajas de cada bolsa, peticiones especiales (Tarea 13
 | calculo | jsonb | Datos usados y `lectura_id`. |
 | estado | `pendiente` · `en_curso` · `hecho` | |
 | iniciado_en, terminado_en | timestamptz | Base del ritmo de cajas/hora (V1.1, previsto, no implementado). |
+| persona_id 🧪 | FK → personas | T-0030. Quién tiene o hizo la referencia. |
 
 ### 3.8 `repartos` y `reparto_lineas` ✅
 Texto pegado y su interpretación (R1), para el reparto y para el envío.

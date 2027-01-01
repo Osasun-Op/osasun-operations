@@ -1,6 +1,16 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.55 · **Fecha:** 31/12/2026 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.56 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.56 (T-0030 y T-0044) — para Lovable (operario y panel).** 🧪 = solo en pruebas. Dos operarios en el almacén (responsable y ayudante), «He hecho menos» y «Añadir tarea» (decisiones del propietario, 29/12/2026 a 01/01/2027). Detalle en §3.26 y §4.9.
+> 1. **Operario, lista de cajas (la ven los dos):** cada referencia trae `de_otro`, `persona` y `estado_texto` («En proceso · Nombre», «Hecha · Nombre»). Con `de_otro: true` y sin hacer, pintar `estado_texto` y desactivar «Hacer esta».
+> 2. **Operario, «He hecho menos»:** junto a «Terminada». Pide un número de 1 a `por_hacer` y llama a `terminar_elemento({ elemento_id, hechas })`. Sin `hechas`, igual que hoy (todas).
+> 3. **Operario, `tarea_activa().pregunta`:** si no es `null`, enseñar solo esa pregunta («¿Cuántas has hecho de V2 10 gr?») con «Todas», «He hecho menos» y «Ninguna». Hasta que se contesta no entra la tarea siguiente.
+> 4. **Operario, «Fin de turno»:** error nuevo `CUANTAS_HECHAS`, con la misma `pregunta`. Al contestarla, repetir `fin_turno_almacen`.
+> 5. **Operario, «Añadir tarea»:** `anadir_tarea({ id_cliente, titulo, cuando })`. Sustituye a «Apuntar algo que no estaba en la lista».
+> 6. **Operario, tarea con `clave: "cajas"`** (la lista de cajas del ayudante): sin botón «Terminada» de la tarea entera; se quita sola.
+> 7. **Operario, `tarea_activa().puesto`:** con `"ayudante"`, ocultar «Preparar reparto», «Pedido de cliente», «Preparar envío», «Reposición extra» y «Aviso a tiendas».
+> 8. **Panel:** `estado_actual().operarios` (los dos, con lo que hacen y lo que han hecho) y `estado_actual().avisos_operarios`. En el Histórico, cada cierre trae `operario`.
 
 > **Cambios en 1.55 (T-0039) — para Lovable (operario, tablet y panel).** 🧪 = solo en pruebas. Reposición extra a una tienda el mismo día, y el máximo que se puede llevar en ella y en los envíos (decisión del propietario, 30 y 31/12/2026). Detalle en §3.25.
 > 1. **Operario y panel: botón «Reposición extra».** Abre la misma pantalla de «Preparar reparto» con las tiendas de `catalogo().tiendas.reparto` y llama a **`guardar_reparto` con `tipo: "extra"`**, sin `sale`. Cambia respecto al reparto: se elige **una sola tienda**, el botón está siempre disponible (puede haber varias al día), siempre empieza vacía (no se pide `reparto_de_hoy_detalle`), y no se piden `peticiones_tiendas_pendientes` ni se enseñan `pedidos_cliente`. Título: «Reposición extra»; al guardar, «Reposición extra guardada».
@@ -421,6 +431,7 @@
 | `tarea_activa` | BD | ✔ | — | ✅ Tarea 2 |
 | `iniciar_tarea` · `terminar_tarea` · `anotar_motivo` | BD | ✔ | — | ✅ Tarea 2 |
 | `iniciar_elemento` · `terminar_elemento` · `marcar_cajas` | BD | ✔ | — | ✅ Tarea 3 |
+| `anadir_tarea` | BD | ✔ | — | 🧪 T-0030 (§3.26) |
 | `resolver_sin_granel` | BD | ✔ | — | ✅ Tarea 16 |
 | `catalogo` · `guardar_reparto` | Servidor | ✔ | ✔ | ✅ Tarea 10 |
 | `reparto_de_hoy_detalle` | BD | ✔ | ✔ | ✅ Tarea 10 |
@@ -951,6 +962,34 @@ Cajas a una tienda el mismo día, aparte de la bolsa de la mañana (decisión de
 - **La tienda:** en cuanto está preparada le sale la tarea «Reposición extra» (§9.12). Si ya ha cerrado, le sale el siguiente día que abre. Va de camino hasta que la apunta, 7 días como mucho.
 - **Para anularla:** Administración cancela la tarea (`cancelar_tarea`, §4.2) antes de que esté preparada. Si no se prepara ese día, no pasa al siguiente.
 
+### 3.26 Dos operarios: cajas compartidas, «He hecho menos», la pregunta y «Añadir tarea» 🧪 (T-0030 y T-0044)
+Cada operario tiene un **puesto**: `responsable` (por defecto) o `ayudante`. Está en `mi_perfil().puesto` y en `tarea_activa().puesto`. Las tareas son del responsable salvo lo que dice su plantilla (`plantillas_tarea.para`): del ayudante, el recuento de la mañana (12:15) y la limpieza de resinas; de los dos, «Orden y limpieza».
+
+**Las cajas, una sola lista.** Producción del reparto, producción para el stock, y las cajas de las reposiciones extra, los envíos y los pedidos de cliente. El responsable las ve en su tarea de siempre. Al ayudante le salen en una tarea con `clave: "cajas"`, que enseña la tarea de la que son (`titulo`, `cajas_de` = su id, `elementos`), una detrás de otra y en el orden de siempre: la del reparto, la primera.
+- **Elementos de producción, campos nuevos:** `por_hacer` (las que hay que hacer), `persona_id`, `persona`, `de_otro` (la tiene o la hizo el otro) y `estado_texto` («En proceso · Nombre», «Hecha · Nombre»; `null` si está libre o es de quien mira).
+- **`iniciar_elemento`** de una que tiene el otro: **`LA_TIENE_OTRO`** «La está haciendo Nombre. Coge otra.». Refrescar la lista. Cada uno solo puede tener una en proceso.
+- **`tarea.calculando`**: `true` mientras se calcula la producción para el stock. Mostrar «Calculando las cajas…»; la lista llega sola en unos segundos.
+- La tarea con `clave: "cajas"` no se termina a mano (`ESTADO_NO_VALIDO`): se quita sola cuando no quedan cajas y vuelve si hay más.
+- Al responsable no se le da por terminada la lista mientras el otro tenga una referencia en proceso: mientras, le sale lo siguiente.
+
+**`terminar_elemento({ elemento_id, hechas? })`** · **`terminar_elemento_con_variedades({ elemento_id, variedades, hechas? })`**
+- `hechas`: de 1 a `por_hacer`. Sin ese dato, todas. Con variedades, la suma de `variedades` tiene que ser `hechas`.
+- `hechas: 0` («Ninguna») solo si está en proceso: queda libre y no se apunta nada.
+- En el stock entran solo las hechas y se resta solo su granel. Lo que falta: en la producción para el stock se recalcula; en las demás queda una línea libre con lo que falta.
+- Error `CANTIDAD_FUERA_DE_RANGO` «Las hechas tienen que estar entre 1 y N.», con `pedidas`. `VARIEDADES_NECESARIAS`, como siempre (§3.24).
+
+**La pregunta: `tarea_activa().pregunta`.** `null`, o `{ tipo: "cuantas_hechas", elemento_id, producto, formato, pedidas, texto, motivo }`. Sale cuando algo corta las cajas (una tarea con hora, una urgente, un problema o el fin del turno) y la persona tiene una referencia en proceso. `texto`: «¿Cuántas has hecho de V2 10 gr?»; `motivo`: «Ahora toca: Recuento de stock…».
+- Se contesta con `terminar_elemento` (o con variedades): «Todas» sin `hechas`; «He hecho menos» con el número; «Ninguna» con `0`. La respuesta ya trae la tarea que entra en `tarea_activa`.
+- **«Fin de turno»** con una referencia en proceso: **`CUANTAS_HECHAS`** «Antes de cerrar el turno, di cuántas has hecho de V2 10 gr.», con `pregunta` y `tarea_activa`. Al contestar, repetir `fin_turno_almacen`.
+- Si no se contesta, 15 minutos después del fin del turno la referencia queda libre y Administración recibe un aviso.
+
+**`anadir_tarea({ id_cliente, titulo, cuando })`** → `{ tarea, tarea_activa }`. Solo el operario.
+- `cuando`: `"ahora"` (Ahora mismo: urgente), `"hoy"` (Hoy) o `"cuando_pueda"` (Cuando se pueda: cuando no quede otra cosa, antes de «Orden y limpieza»).
+- Va a la jornada de quien la pone y cuenta como las demás. Repetir con el mismo `id_cliente` no la duplica.
+- Errores: `DATOS_NO_VALIDOS` (sin título, más de 200 letras o sin `cuando`) y `SIN_JORNADA`.
+
+**Si el ayudante no viene.** Si a las 9:30 no ha empezado turno, el recuento de la mañana (12:45) y la limpieza de resinas pasan al responsable y Administración recibe un aviso. Si llega después, le vuelven las que el responsable no haya empezado. Si ese día no trabaja, todo es del responsable. La pantalla no hace nada.
+
 ## 4. Administración ✅ (Tarea 4)
 
 ### 4.1 `crear_tarea_admin` ✅
@@ -1140,6 +1179,17 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
 - Sin producto ni categoría, se quita (el de esos gramos, o el de sin gramos).
 - Errores: `DATOS_NO_VALIDOS` «Escribe el nombre como aparece en la hoja.» / «Elige un producto o una categoría, no los dos.» / «Los gramos tienen que ser más de 0, con dos decimales como mucho.»; `NO_ENCONTRADO`.
 
+### 4.9 Los operarios del almacén en el panel 🧪 (T-0030)
+- **`estado_actual().operarios`**: uno por operario, el responsable primero: `{ id, nombre, puesto, trabaja_hoy, entra: "09:00", sale: "12:30", sin_empezar_desde, turno, en_curso, en_proceso, cajas_hechas, tareas }`.
+  - `sin_empezar_desde`: la hora a la que sus tareas pasaron al responsable por no haber empezado turno; `null` si no ha pasado.
+  - `turno`: como en `tarea_activa` (§3.2); `null` si no tiene jornada. `en_curso`: su tarea, como en §3.2, o `null`.
+  - `en_proceso`: `{ producto, formato, cajas, desde, para }` o `null`.
+  - `cajas_hechas`: `[{ producto, formato, cajas, pedidas, para, inicio, fin, minutos }]`, quién hizo cada referencia y cuánto tardó.
+  - `tareas`: `[{ id, titulo, estado, hora, iniciada_en, terminada_en, motivo }]`, las de su jornada.
+- **`estado_actual().avisos_operarios`**: `[{ id, asunto, texto, hora }]`, los avisos de hoy: no ha empezado turno, o una referencia que quedó sin apuntar. También llegan por correo.
+- Lo demás de `estado_actual` (`en_curso`, `hoy`, `turno`…) sigue siendo del responsable.
+- **`historico_dia(fecha).cierres`**: cada cierre trae `operario` (el nombre), porque puede haber uno por persona y turno.
+
 ## 5. Internas (no las llaman las pantallas)
 
 | Función | Quién la llama | Qué hace |
@@ -1258,6 +1308,8 @@ Todos se muestran tal cual (`data.error.mensaje`). Los que piden algo más a la 
 | `SIN_TAREA` | Mostrar el mensaje (ej. «Estoy bloqueado» sin ninguna tarea abierta). |
 | `RECUENTO_PENDIENTE` (Tarea 35 🧪) | «Fin de turno» sin el recuento: mostrar el mensaje y `error.tarea_activa` (ya es el recuento). |
 | `CONFIRMAR_FIN_DE_TURNO` (Tarea 35 🧪) | Mostrar el mensaje con «Cerrar igualmente» (repetir `fin_turno_almacen` con `confirmar: true`) y «Seguir». |
+| `CUANTAS_HECHAS` (T-0030 🧪) | «Fin de turno» con una referencia en proceso: mostrar `error.pregunta` (§3.26) y, al contestarla, repetir `fin_turno_almacen`. |
+| `LA_TIENE_OTRO` (T-0030 🧪) | Mostrar el mensaje y volver a pedir `tarea_activa`. |
 | `TURNOS_CERRADOS` · `SIN_JORNADA` (Tarea 35 🧪) | «Empezar turno»: mostrar el mensaje. |
 | `SOLUCION_OBLIGATORIA` · `DATOS_NO_VALIDOS` · `CANTIDAD_FUERA_DE_RANGO` | Mostrar junto al campo y dejar corregir. |
 | `SHEETS_NO_DISPONIBLE` · `ESTRUCTURA_SHEETS_CAMBIADA` | Mostrar el mensaje; el resto de la app sigue funcionando. |
