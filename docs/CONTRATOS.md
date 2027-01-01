@@ -1,6 +1,13 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.59 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.60 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.60 (T-0038) — para Lovable (operario).** 🧪 = solo en pruebas. En el recuento del almacén, una bajada grande pide explicación (decisiones del propietario, 30/12/2026 y 01/01/2027). Para el responsable y el ayudante, en todos los recuentos. Detalle en §3.23.
+> 1. **Al guardar la segunda vuelta** (cajas o gramos) puede llegar `MOTIVO_OBLIGATORIO` con **`lineas`**: las que necesitan explicación. No se ha guardado nada. Por cada una, enseñar su `pregunta` tal cual, un hueco para escribir y un botón para volver a contarla. No borrar lo ya contado.
+> 2. **Al contestar**, mandar otra vez la misma parte entera, con las mismas líneas de la segunda vuelta, y en cada línea explicada **`explicacion`**: 10 letras como mínimo, 200 como máximo. Vale el mismo `id_cliente`.
+> 3. **Si vuelve a llegar el error**, `lineas` trae solo las que siguen sin explicar o con pocas letras. Conservar y reenviar las demás explicaciones.
+> 4. **«Terminar sin guardar»** puede devolver `RECUENTO_PENDIENTE`: enseñar el mensaje y dejar al operario en el recuento.
+> 5. **Panel: nada.** El aviso llega a `estado_actual().avisos_operarios`, con «Visto» y en el rojo, como los demás (§4.9).
 
 > **Cambios en 1.59 (T-0036) — para Lovable (tablet y panel).** 🧪 = solo en pruebas. Se vende hasta las 21:30 y la Z del día se actualiza; a las 21:30 la caja se cierra (decisión del propietario, 30/12/2026 y 01/01/2027). En todas las tiendas, también Durango, Donosti y Rentería; en las franquicias, sin aviso de la bolsa. Nada de lo que ya había cambia de forma.
 > 1. **Tablet, al cobrar y al anular:** `vender` y `anular_venta` traen **`aviso_efectivo`**: un texto o `null`. Si viene, enseñarlo grande y con un botón para cerrarlo: «Mete también estos 26,00 € en la bolsa del efectivo.» o «Saca estos 26,00 € de la bolsa del efectivo.» En las franquicias (Donosti y Rentería) viene siempre `null`: allí no se controla el efectivo. La tablet no tiene que mirar qué tienda es (§9.27).
@@ -900,6 +907,11 @@ Decisiones del propietario del 15 y el 16/12/2026, y del 22/12/2026 (T-0024 · p
 - **Dónde:** en las tareas de recuento del operario (`contenido: "recuento"`: «Recuento» de las 12:45, el de las 17:55 si hay envío y el de las 18:15). Al abrir la tarea, `tarea.recuento` (§3.2) ya trae las líneas; `recuento_almacen(tarea_id)` → `{ recuento }` da lo mismo (para recargar). La tarea tiene que estar **en curso** (`iniciar_tarea`) para guardar.
 - **T-0024 · parte A, qué líneas:** a diario, **solo las que se han movido** desde su último recuento y las que no se han contado nunca. El **viernes en el de las 12:45, todas** (`completo: true`). Con nada movido, una parte puede venir vacía: se manda con `lineas: []`.
 - **T-0024 · parte A, segunda vuelta:** al guardar una parte, las líneas que no cuadran con el stock esperado piden **volver a contarlas una vez**: en cajas, si no coinciden; en gramos, si la diferencia es de más de 10 g o de más de un 5 %. El estado pasa a `cajas_segunda` o `gramos_segunda`. `cajas` / `gramos` traen solo esas líneas y `segunda_vuelta` viene en `true`. Se manda la misma parte otra vez, **con otro `id_cliente`** y solo esas líneas. Vale lo segundo. La pantalla sigue sin ver cifras.
+- **T-0038 🧪, bajada grande:** si en la segunda vuelta lo contado sigue muy por debajo de lo que esperaba la app, esa línea necesita **`explicacion`** (10 letras como mínimo, 200 como máximo). En cajas y unidades, más de 5 y más de un 30 % por debajo; en gramos, más de 50 g y más de un 30 %. Lo decide el servidor: la pantalla no calcula nada.
+  - Sin ella, `MOTIVO_OBLIGATORIO` y no se guarda nada de esa parte. El error trae `lineas: [{ tipo, producto_id, formato_id, materia_prima_id, texto, pregunta }]`, las que faltan por explicar. `pregunta`: «Has contado 0 de CBD Oil 20%: es mucho menos de lo que debería haber, recuerda que hay que contar y pesar todo para estar seguro, así como añadir las entradas. Si has hecho todo bien y no cuadra, explica qué ha podido pasar.» (en gramos, «Has contado 500 g de Kief Crema: …»).
+  - Se manda otra vez la misma parte, con las mismas líneas y `explicacion` en las que la piden: `{ producto_id, formato_id, cajas: 0, explicacion: "…" }`. Vale el mismo `id_cliente`. Si al volver a contar sale bien, se manda la cifra nueva sin `explicacion`.
+  - Una `explicacion` en una línea que no la necesita, o en la primera vuelta, no se guarda ni da error.
+  - Al guardarse, Administración recibe un aviso por línea, con lo esperado, lo contado, quién y la explicación (§4.9).
 - **Qué se cuenta, en este orden** (**a ciegas**: ninguna cifra, nada con qué comparar; lo contado es el stock):
   1. **Cajas:** cada producto activo (a la venta o solo regalo) en cada formato activo, **también a 0**, por categoría y en el orden del catálogo. Número entero de 0 a 9999.
   2. **Lo que se pesa, en gramos:** el granel de cada producto activo con **«Se pesa a granel»** (§4.6), por categoría, y **al final «Materias primas»** (las activas, §4.7). De 0 en adelante, con dos decimales como mucho.
@@ -922,8 +934,9 @@ Decisiones del propietario del 15 y el 16/12/2026, y del 22/12/2026 (T-0024 · p
 - **Errores** (mensaje tal cual):
   - `DATOS_NO_VALIDOS`: «Falta el id_cliente del recuento.», «Ese id_cliente ya se ha usado.», «La parte del recuento es «cajas» o «gramos».», «El recuento tiene que ser una lista de líneas.», «Cada línea lleva el producto, el formato y las cajas contadas (de 0 a 9999).», «Cada línea lleva el producto o la materia prima y los gramos (de 0 en adelante, con dos decimales como mucho).», «Hay líneas repetidas.», «Faltan por contar: Lemoncello 4g, ….» / «Faltan por pesar: ….» (con **`faltan`**, por categoría como `cajas`/`gramos`), «Hay líneas que no están en el recuento: vuelve a abrirlo.» (el catálogo ha cambiado: volver a pedir `recuento_almacen`).
   - `ESTADO_NO_VALIDO`: «Empieza primero la tarea.», «Primero las cajas: guárdalas y después lo que se pesa.», «Primero vuelve a contar las cajas que no cuadran.», «Las cajas ya están guardadas: ahora lo que se pesa.», «El recuento ya está guardado.».
+  - `MOTIVO_OBLIGATORIO` (T-0038), con `lineas`: la `pregunta` si es una sola línea; «Hay 2 líneas con mucho menos de lo que debería haber. Explica qué ha podido pasar en cada una (10 letras como mínimo).»; o «Explica qué ha podido pasar con Kief Crema (10 letras como mínimo).» si lo escrito es corto. Más de 200 letras: `DATOS_NO_VALIDOS` «La explicación, en una línea (200 letras como máximo).».
   - `NO_ENCONTRADO` «Esa tarea no existe.» (no es suya o no es de recuento) y `NO_AUTORIZADO`.
-- **Terminar sin guardar:** `terminar_tarea` sin `motivo` → `ELEMENTOS_PENDIENTES` (§3.3); con `motivo`, se termina.
+- **Terminar sin guardar:** `terminar_tarea` sin `motivo` → `ELEMENTOS_PENDIENTES` (§3.3); con `motivo`, se termina. **T-0038 🧪:** con una bajada grande en la segunda vuelta, ni con `motivo`: `RECUENTO_PENDIENTE` «Este recuento no se puede terminar sin guardarlo: vuelve a contar lo que no cuadra y guárdalo.», con `tarea`.
 - **Ejemplo:**
 ```js
 const r1 = await supabase.rpc("guardar_recuento_almacen", { id_cliente: crypto.randomUUID(), tarea_id, parte: "cajas", lineas: cajas });
@@ -1208,7 +1221,7 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
   - `en_proceso`: `{ producto, formato, cajas, desde, para }` o `null`.
   - `cajas_hechas`: `[{ producto, formato, cajas, pedidas, para, inicio, fin, minutos }]`, quién hizo cada referencia y cuánto tardó.
   - `tareas`: `[{ id, titulo, estado, hora, iniciada_en, terminada_en, motivo }]`, las de su jornada.
-- **`estado_actual().avisos_operarios`**: `[{ id, asunto, texto, fecha, hora }]`: no ha empezado turno, o una referencia que quedó sin apuntar. También llegan por correo. Desde la T-0046, los que no tienen «Visto», de cualquier día, los más nuevos primero (antes, solo los de hoy).
+- **`estado_actual().avisos_operarios`**: `[{ id, asunto, texto, fecha, hora }]`: no ha empezado turno, una referencia que quedó sin apuntar o una bajada grande en el recuento del almacén (T-0038 🧪: «Recuento del almacén: mucho menos CBD Oil 20% unidad» · «Nombre ha contado 0 de CBD Oil 20% y la app esperaba 20.» y «Su explicación: «…»»). También llegan por correo. Desde la T-0046, los que no tienen «Visto», de cualquier día, los más nuevos primero (antes, solo los de hoy).
 - **`marcar_aviso_visto({ aviso_id })`** (T-0046), botón «Visto». Guarda quién y cuándo; deja de salir y de contar en el rojo para todas las personas de Administración. Repetirla no cambia nada. **Salida:** `{ avisos_operarios }`, la lista que queda. **Errores:** `NO_ENCONTRADO`; `NO_AUTORIZADO` para el operario o una tienda.
 - Lo demás de `estado_actual` (`en_curso`, `hoy`, `turno`…) sigue siendo del responsable.
 - **`historico_dia(fecha).cierres`**: cada cierre trae `operario` (el nombre), porque puede haber uno por persona y turno.
@@ -1338,10 +1351,10 @@ Todos se muestran tal cual (`data.error.mensaje`). Los que piden algo más a la 
 | `FECHA_NO_ES_HOY` · `REPARTO_CON_ERRORES` | Solo `pegar_reparto` (obsoleta). |
 | `CONFLICTO` | Mostrar `conflicto.obligatorias_en_riesgo` y los minutos que faltan; Administración elige qué cede (o no crear) y se repite `crear_tarea_admin` con `decision_conflicto` y `confirmar: true`. |
 | `PROBLEMA_YA_ABIERTO` · `INCIDENCIA_YA_ABIERTA` | Mostrar el abierto en vez de crear otro: `error.problema` (objeto problema) / `error.incidencia_id` y `error.incidencia` (§3.10). |
-| `MOTIVO_OBLIGATORIO` | «Prepara el reparto» sin reparto: ofrecer «Preparar reparto» o escribir el motivo y repetir `terminar_tarea` con `motivo`. |
+| `MOTIVO_OBLIGATORIO` | «Prepara el reparto» sin reparto: ofrecer «Preparar reparto» o escribir el motivo y repetir `terminar_tarea` con `motivo`. En `guardar_recuento_almacen` (T-0038 🧪): pedir la explicación de cada una de `error.lineas` y repetir (§3.23). |
 | `PEDIDO_ESPERANDO_REPARTO` | «Prepara el reparto» con un pedido de tienda esperando: mostrar el mensaje y llevar a «Preparar reparto» (con el pedido ya marcado). No se puede cerrar con motivo. |
 | `SIN_TAREA` | Mostrar el mensaje (ej. «Estoy bloqueado» sin ninguna tarea abierta). |
-| `RECUENTO_PENDIENTE` (Tarea 35 🧪) | «Fin de turno» sin el recuento: mostrar el mensaje y `error.tarea_activa` (ya es el recuento). |
+| `RECUENTO_PENDIENTE` (Tarea 35 🧪) | «Fin de turno» sin el recuento: mostrar el mensaje y `error.tarea_activa` (ya es el recuento). En `terminar_tarea` (T-0038 🧪): el recuento tiene una bajada grande sin explicar; volver al recuento (§3.23). |
 | `CONFIRMAR_FIN_DE_TURNO` (Tarea 35 🧪) | Mostrar el mensaje con «Cerrar igualmente» (repetir `fin_turno_almacen` con `confirmar: true`) y «Seguir». |
 | `CUANTAS_HECHAS` (T-0030 🧪) | «Fin de turno» con una referencia en proceso: mostrar `error.pregunta` (§3.26) y, al contestarla, repetir `fin_turno_almacen`. |
 | `LA_TIENE_OTRO` (T-0030 🧪) | Mostrar el mensaje y volver a pedir `tarea_activa`. |
