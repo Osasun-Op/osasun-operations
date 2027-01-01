@@ -1,6 +1,17 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.56 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.57 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.57 (T-0046 · parte B) — para Lovable (panel).** 🧪 = solo en pruebas. Los datos del panel nuevo del propietario (decisiones del 01/01/2027). Todo lo que ya devolvían estas funciones sigue igual: solo hay campos y funciones nuevos.
+> 1. **«Marcar revisada» una caja:** `marcar_caja_revisada({ tienda_id, fecha })`. Para «Para decidir», `cierres_caja().sin_revisar`: las que no cuadran y nadie ha revisado, de cualquier día, con su `motivo` tal cual. En cada cierre, `revisada: { por, en }` o `null` (§9.17).
+> 2. **Lo que falta para 2 semanas:** `estado_actual().cobertura_baja.productos[]` trae `faltan` y `unidad` (`"g"` o `"unidades"`) (§4.3).
+> 3. **El rojo:** `tiendas().centros[].marcas.rojo` cuenta ya todo lo de «Para decidir», y `tiendas().rojo_total` es el número del menú «Resumen». No sumar en la pantalla (§9.25).
+> 4. **Lo vendido (Z + Glovo):** `vendido` en cada cierre, en `propias`, en `franquicias` y en el grupo nuevo `red` (§9.17).
+> 5. **Comparación con un día normal:** `comparacion: { media, pct, texto }` o `null` en cada cierre y en cada total. Pintar `texto` tal cual («12 % más que un miércoles normal»). Con `null`, nada. En los totales trae además `sin_contar` (§9.17).
+> 6. **Cajas de hoy:** `estado_actual().reparto_de_hoy.cajas` y `estado_actual().envio_de_hoy.cajas` (§4.3).
+> 7. **Pantalla «Stock»:** `prevision_stock()`, con dos listas: `gramos` y `unidades` (§4.10).
+> 8. **«Operario de pruebas»:** ya no se le genera jornada cada día. La pantalla no cambia.
+> 9. **«Visto» en los avisos de los operarios:** `marcar_aviso_visto({ aviso_id })`. `estado_actual().avisos_operarios` trae ahora los que no tienen «Visto», de cualquier día, con su `fecha` (§4.9).
 
 > **Cambios en 1.56 (T-0030 y T-0044) — para Lovable (operario y panel).** 🧪 = solo en pruebas. Dos operarios en el almacén (responsable y ayudante), «He hecho menos» y «Añadir tarea» (decisiones del propietario, 29/12/2026 a 01/01/2027). Detalle en §3.26 y §4.9.
 > 1. **Operario, lista de cajas (la ven los dos):** cada referencia trae `de_otro`, `persona` y `estado_texto` («En proceso · Nombre», «Hecha · Nombre»). Con `de_otro: true` y sin hacer, pintar `estado_texto` y desactivar «Hacer esta».
@@ -432,6 +443,7 @@
 | `iniciar_tarea` · `terminar_tarea` · `anotar_motivo` | BD | ✔ | — | ✅ Tarea 2 |
 | `iniciar_elemento` · `terminar_elemento` · `marcar_cajas` | BD | ✔ | — | ✅ Tarea 3 |
 | `anadir_tarea` | BD | ✔ | — | 🧪 T-0030 (§3.26) |
+| `marcar_caja_revisada` · `marcar_aviso_visto` · `prevision_stock` | BD | — | ✔ | 🧪 T-0046 (§9.17, §4.9 y §4.10) |
 | `resolver_sin_granel` | BD | ✔ | — | ✅ Tarea 16 |
 | `catalogo` · `guardar_reparto` | Servidor | ✔ | ✔ | ✅ Tarea 10 |
 | `reparto_de_hoy_detalle` | BD | ✔ | ✔ | ✅ Tarea 10 |
@@ -1034,6 +1046,8 @@ Inicio del móvil. Solo lee (no genera nada). **Salida:** `{ ahora, fecha, opera
 - **`avisos_almacen`** ✅ Tarea 22: `[{ id, fecha, texto, contacto, estado, creado_por, cerrado_en, nota }]`, los avisos para el almacén que siguen abiertos (de hoy y de días que vienen), por fecha. Para verlos y cancelarlos (`cancelar_aviso_almacen`). `incidencias_abiertas` solo trae los avisos desde su día.
 - **`tiempo_libre`** ✅ Tarea 15: `{ veces, minutos }`. Las tareas «Orden y limpieza» de hoy que se han empezado y sus minutos en total (la que está en curso, hasta ahora). Sin jornada: `{ veces: 0, minutos: 0 }`.
 - **`cobertura_baja`** ✅ Tarea 15 (R4, `REGLAS_CALCULO.md` §4): `{ datos_leidos_en, productos: [{ producto, formato, total, necesidad_semana, semanas, motivo }], avisos: [texto] }`. Solo los productos por debajo de 2 semanas («LO QUE HAY EN TOTAL» de PRINCIPAL frente a 2 × «1 SEMANA NECESIDADES»), de menos a más semanas; Invernadero e Indoor, una fila por categoría; `formato` siempre `""` (la hoja da el total por producto). Sin minis, vapers ni lo que tiene necesidad 0. `avisos`: datos de la hoja que no se han podido calcular. Lo calcula el servidor cada vez que lee la hoja para el reparto, el envío o la lista de stock, y lo guarda con esa lectura; aquí sale la última, con su hora (`datos_leidos_en`). Si aún no hay ninguna: `{ datos_leidos_en: null, productos: [], avisos: [] }`.
+  - **`faltan` y `unidad`** 🧪 T-0046, en cada producto: lo que falta para llegar a 2 semanas (2 × `necesidad_semana` − `total`, redondeado hacia arriba) y en qué se mide, `"g"` o `"unidades"`.
+- **`reparto_de_hoy.cajas` y `envio_de_hoy`** 🧪 T-0046: el total de cajas del reparto de hoy y `{ reparto_id, aceptado_en, cajas }` del envío de hoy (`null` si no hay). Solo cajas de producto: no cuentan las peticiones, el material ni los pedidos de cliente, que van en su propia bolsa. `cajas` solo está aquí; `tarea_activa().reparto_de_hoy` sigue como estaba.
 - **`almacen_ahora`**: quitado 🧪 en la v1.50 (T-0041, 30/12/2026). En producción sigue hasta que pase este cambio.
 
 ### 4.4 `cierre(cierre_id)` · `cierres_recientes(limite)` ✅
@@ -1186,9 +1200,22 @@ Decisiones del propietario del 22/12/2026. **Solo Administración.** `stock_alma
   - `en_proceso`: `{ producto, formato, cajas, desde, para }` o `null`.
   - `cajas_hechas`: `[{ producto, formato, cajas, pedidas, para, inicio, fin, minutos }]`, quién hizo cada referencia y cuánto tardó.
   - `tareas`: `[{ id, titulo, estado, hora, iniciada_en, terminada_en, motivo }]`, las de su jornada.
-- **`estado_actual().avisos_operarios`**: `[{ id, asunto, texto, hora }]`, los avisos de hoy: no ha empezado turno, o una referencia que quedó sin apuntar. También llegan por correo.
+- **`estado_actual().avisos_operarios`**: `[{ id, asunto, texto, fecha, hora }]`: no ha empezado turno, o una referencia que quedó sin apuntar. También llegan por correo. Desde la T-0046, los que no tienen «Visto», de cualquier día, los más nuevos primero (antes, solo los de hoy).
+- **`marcar_aviso_visto({ aviso_id })`** (T-0046), botón «Visto». Guarda quién y cuándo; deja de salir y de contar en el rojo para todas las personas de Administración. Repetirla no cambia nada. **Salida:** `{ avisos_operarios }`, la lista que queda. **Errores:** `NO_ENCONTRADO`; `NO_AUTORIZADO` para el operario o una tienda.
 - Lo demás de `estado_actual` (`en_curso`, `hoy`, `turno`…) sigue siendo del responsable.
 - **`historico_dia(fecha).cierres`**: cada cierre trae `operario` (el nombre), porque puede haber uno por persona y turno.
+
+### 4.10 Previsión de todos los productos: `prevision_stock()` 🧪 (T-0046)
+Solo Administración y solo lectura, para la pantalla «Stock». **Salida:** `{ datos_leidos_en, gramos: [fila], unidades: [fila], avisos: [texto] }`.
+- **`gramos`**, lo que se pesa; **`unidades`**, lo demás.
+- **Fila:** `{ producto, tipo: "producto" | "materia_prima", unidad: "g" | "unidades", necesidad_semana, total, semanas, faltan, avisa }`.
+  - `necesidad_semana`: la venta semanal (lo salido de las tiendas en las 4 semanas anteriores ÷ 4). `total`: lo que hay entre el almacén y las tiendas.
+  - `semanas`: para cuántas da; `null` si no se vende. `faltan`: lo que falta para 2 semanas; 0 si ya hay.
+  - Sin recuento, las cuatro cifras son `null` y el porqué va en `avisos`.
+  - `avisa: false`: minis y vapers, que no entran en «Productos con menos de 2 semanas». Aquí salen con sus cifras, sin pintarlos como aviso.
+- **Orden:** de menos a más semanas; al final, lo que no se vende o no tiene recuento.
+- **Las mismas cifras que `cobertura_baja`:** sale de la misma lectura, que el servidor guarda entera. No se recalcula al abrir la pantalla; `datos_leidos_en` dice de cuándo es.
+- **Errores:** `NO_AUTORIZADO`.
 
 ## 5. Internas (no las llaman las pantallas)
 
@@ -1576,6 +1603,14 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
     - **`faltan`:** `[{ tienda_id, tienda }]`, las tiendas de ese grupo que abrían ese día (con su horario y sin día cerrado) y no tienen cierre. Hoy, solo las que ya han pasado una hora de su hora de cierre (Tarea 40 🧪; antes, su hora de cierre). Enseñar «Falta [tienda]».
     - **Qué es franquicia:** la tienda con el cierre de caja corto (Z y nº de ventas; hoy Donosti y Rentería). Sale de la configuración: Durango, con su «Cierre del día» completo, va con las propias.
     - **Con `tienda_id`:** los totales son los de esa tienda.
+  - **Lo vendido** (T-0046 🧪): `vendido` = Z + Glovo, en cada cierre, en `propias` y en `franquicias` (en estas, que no tienen Glovo, la Z). En cada día de `totales`, un grupo nuevo, `red: { vendido, ventas, comparacion }`, con toda la red.
+  - **`comparacion`** (T-0046 🧪), en cada cierre y en `propias`, `franquicias` y `red`: `{ media, pct, texto }` o `null`. Pintar `texto` tal cual: «12 % más que un miércoles normal», «5 % menos que un sábado normal» o «Igual que un lunes normal». `pct`, entero (negativo si es menos).
+    - **Media:** lo vendido el mismo día de la semana en las 4 semanas anteriores, solo con los días que tienen cierre. Con menos de 2, `null`.
+    - **En un total,** la media es la suma de las de sus tiendas. Las que aún no tienen media no entran, ni en lo vendido ni en la media: salen en `comparacion.sin_contar: [{ tienda_id, tienda }]`. `vendido` sí las incluye.
+    - **Si falta el cierre de alguna tienda que abría,** `null`. Hoy, hasta que cierren todas.
+  - **`revisada`** (T-0046 🧪), en cada cierre: `{ por, en }` o `null`.
+  - **`sin_revisar`** (T-0046 🧪): los cierres con `coincide: false` sin revisar, de cualquier día, los más nuevos primero y con los mismos campos que `cierres`. No depende de `desde` ni `hasta`; con `tienda_id`, solo los de esa tienda. Son los de «Para decidir».
+- **`marcar_caja_revisada({ tienda_id, fecha })`** (T-0046 🧪): guarda quién y cuándo; repetirla no cambia nada. Si la tienda vuelve a cuadrar esa caja y cambia la Z, si coincide o el motivo, hay que revisarla otra vez. **Salida:** `{ cierre, sin_revisar }`. **Errores:** `NO_ENCONTRADO` (no hay cierre ese día), `ESTADO_NO_VALIDO` (la caja cuadra o se apuntó a mano), `NO_AUTORIZADO`.
   - **Dónde** (Tarea 33): en el menú «Tiendas», «Cierres de caja», todos juntos con el total de cada día; y en el dashboard de cada tienda (§9.24).
 - **`incidencias_tiendas()`:** `{ incidencias: [{ id, tienda_id, tienda, opcion, texto, fecha, a_las, estado, cerrada_en, nota }] }`: las abiertas primero y las cerradas de la última semana. `opcion`: `"falta_reposicion"` (Tarea 28); desde la Tarea 30, `"sin_producto"`, `"descuadre"`, `"comentario_cliente"` y `"otros"` (§9.20); y desde la Tarea 30b, `"falta_envio"` (§9.21); y desde la Tarea 31, `"atascado"`, con el objeto `atascado` (§9.23; `null` en las demás); y desde la T-0043 🧪, `"recogida_sin_stock"` («Portugalete no tenía Saphire Kush 10 gr en la app y se ha recogido 1»; si tenía menos, «… solo tenía 1 de … en la app y se han recogido 3»), que la tienda no ve en `tienda_hoy()`. Por ejemplo, `"falta_reposicion"` («Falta en la bolsa del reparto del 18/12: 1x V2 4g; Material: Rollos de TPV. La caja venía abierta (Nombre)»). Es el aviso en la app: mostrarlas en el panel.
 - **`cerrar_incidencia_tienda(incidencia_id, nota?)`:** la cierra al resolverla (`nota`, una línea). **Salida:** `incidencias_tiendas()`. **Errores:** `NO_ENCONTRADO`, `DATOS_NO_VALIDOS`.
@@ -1593,6 +1628,7 @@ Para la pantalla que ya existe (operario y Administración). Las muestras y el m
 Las tiendas activas, para elegir a cuál mandar un aviso (Administración y el operario; una tienda, `NO_AUTORIZADO`): `{ tiendas: [{ id, codigo, nombre }] }`, por nombre. Con «Todas» se manda sin `tienda_id`.
 - **`centros`** (Tarea 32): el selector del panel, `[{ id, codigo, nombre, tipo: "almacen" | "tienda", va_en: "reparto" | "envio" | null }]`. Primero el almacén; después las tiendas activas en el orden de la ruta: las del reparto en el orden de `destinos_reparto` (Bilbao, Algorta, Barakaldo, Basauri, Portugalete), después las que reciben por el envío de otro destino (Donosti y Rentería, por Gipuzkoa) y después las de envío propio (Durango, cuando abra). Sale de la configuración.
 - **`marcas`** (Tarea 33, solo para Administración; el operario no las recibe): `{ rojo, sin_hacer, sin_abrir, texto }` en cada centro (§9.25).
+- **`rojo_total`** (T-0046, solo para Administración): la suma de los `rojo` de todos los centros, para el número del menú «Resumen».
 
 ### 9.20 Incidencias de tienda: `crear_incidencia_tienda(id_cliente, opcion, texto?, producto?)` 🧪 (Tarea 30)
 Botón «Incidencia» de la tableta, en cualquier momento (`ESTADO_DEL_SISTEMA.md` E2-8). Sin foto ni urgencia. Todas llegan a **Administración como incidencia abierta** (§9.17). **A Eder no le sale nada.**
@@ -1708,9 +1744,9 @@ Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8, «Panel de Administraci
 Decisión del propietario (`ESTADO_DEL_SISTEMA.md` E2-8 v1.62, «Marcas en las pestañas»). **Sustituyen al «resumen del día»:** no hay aviso ni correo al cerrar.
 - **`marcas`** de cada centro, solo para Administración:
   - **`rojo`** (número): lo que tiene que resolver Administración. Se pinta **●N en rojo**.
-    - **En una tienda:** sus incidencias abiertas de `incidencias_tiendas()` (§9.17), con los atascados por decidir.
-    - **En el almacén:** los problemas abiertos (`estado_actual().problemas_abiertos`, los del botón «Resolver»).
-    - **Baja** al cerrarlos o decidirlos.
+    - **En una tienda:** sus incidencias abiertas de `incidencias_tiendas()` (§9.17), con los atascados por decidir. Desde la T-0046, también sus anulaciones pendientes (`solicitudes_ventas_pendientes`, §9.27) y sus cajas que no cuadran sin revisar (`sin_revisar`, §9.17).
+    - **En el almacén:** los problemas abiertos (`estado_actual().problemas_abiertos`, los del botón «Resolver»). Desde la T-0046, también los avisos de los operarios sin «Visto» (§4.9) y los productos con menos de 2 semanas, uno por línea de `cobertura_baja.productos` (§4.3).
+    - **Baja** al cerrarlos, decidirlos, revisarlos o marcarlos «Visto»; los productos, cuando una lectura nueva los deja por encima de 2 semanas.
   - **`sin_hacer`** (número): las tareas que la tienda dejó sin hacer (las `no_hecha`, de los últimos 7 días: desde una hora después de cerrar, Tarea 40 🧪) que esa persona de Administración no ha visto. Se pinta **«N sin hacer»**, en texto y sin color.
     - **Se quita cuando entra en esa tienda** del panel (`marcar_tienda_vista`).
     - **Es por persona:** cada persona de Administración tiene las suyas.

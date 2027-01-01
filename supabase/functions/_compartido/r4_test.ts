@@ -12,7 +12,11 @@ const p = (nombre: string, total: string, necesidad: string, formatos = ["4g"]):
 });
 const variedades = { INVERNADERO: ["SLUSH MINTS", "ROYAL BERRY", "GRAPEFRUIT"], INDOOR: ["INDOOR PR RELAX"] };
 const EXCLUIDOS = [{ producto: "MINI" }, { producto: "VAPER" }];
-const calcular = (productos: Producto[]) => calcularCobertura({ productos, variedades }, EXCLUIDOS);
+const todo = (productos: Producto[]) => calcularCobertura({ productos, variedades }, EXCLUIDOS);
+const calcular = (productos: Producto[]) => {
+  const { productos: bajos, avisos } = todo(productos);
+  return { productos: bajos, avisos };
+};
 
 Deno.test("R4-01 por encima de 2 semanas: no sale", () => {
   // BZ1: 701 frente a 2 × 300 = 600.
@@ -23,7 +27,7 @@ Deno.test("R4-02 por debajo: sale, con sus semanas y su motivo", () => {
   // KUSH WATERHASH: 302 frente a 2 × 219 = 438 → 1,3 semanas.
   assertEquals(calcular([p("KUSH WATERHASH", "302", "219")]).productos, [{
     producto: "KUSH WATERHASH", formato: "", total: 302, necesidad_semana: 219, semanas: 1.3,
-    motivo: "Hay 302 en total y se necesitan 219 a la semana: da para 1,3 semanas.",
+    motivo: "Hay 302 en total y se necesitan 219 a la semana: da para 1,3 semanas.", faltan: 136, unidad: "g",
   }]);
 });
 
@@ -77,7 +81,7 @@ Deno.test("R4-10 un consumible nuevo en su propio bloque: sale sin tocar nada m�
   // «CAJAS ENVÍO», 50 frente a 2 × 40 = 80 → 1,2 semanas.
   assertEquals(calcular([bloque("CAJAS ENVÍO", "50", "40")]).productos, [{
     producto: "CAJAS ENVÍO", formato: "", total: 50, necesidad_semana: 40, semanas: 1.2,
-    motivo: "Hay 50 en total y se necesitan 40 a la semana: da para 1,2 semanas.",
+    motivo: "Hay 50 en total y se necesitan 40 a la semana: da para 1,2 semanas.", faltan: 30, unidad: "g",
   }]);
 });
 
@@ -98,4 +102,29 @@ Deno.test("R4-08 con el extracto real de la hoja (columnas por su encabezado)", 
   const sinColumnas = leerHoja([PRINCIPAL[0].map((x) => x === "LO QUE HAY EN TOTAL" ? "" : x), ...PRINCIPAL.slice(1)], CONTEO, ALMACEN);
   assertEquals(calcularCobertura(sinColumnas, EXCLUIDOS).avisos,
                ["No encuentro las columnas «LO QUE HAY EN TOTAL» y «1 SEMANA NECESIDADES» en PRINCIPAL."]);
+});
+
+Deno.test("R4-12 lo que falta para 2 semanas: hacia arriba", () => {
+  // 2 × 187,5 − 345 = 30; 2 × 68,3 − 100 = 36,6 → 37.
+  assertEquals(calcular([p("PINE", "345", "187,5"), p("SLUSH", "100", "68,3")]).productos.map((x) => x.faltan), [37, 30]);
+});
+
+Deno.test("R4-13 «Stock»: todos, con las mismas cifras; minis y vapers sin aviso; lo que no se vende y lo que no tiene recuento, al final", () => {
+  const r = todo([p("BZ1", "701", "300"), p("SUGAR", "20", "0"), p("CBD DRY", "", "61"), p("MINI", "10", "305", ["10g"]),
+    p("KUSH WATERHASH", "302", "219"), { ...p("VAPER", "5", "7", []), conTiendas: true },
+    p("SLUSH MINTS", "100", "68,5"), p("ROYAL BERRY", "50", "28"), bloque("DISTILLATE", "0", "581")]);
+  assertEquals(r.todos.map((x) => [x.producto, x.total, x.necesidad_semana, x.semanas, x.faltan, x.unidad, x.avisa]), [
+    ["MINI", 10, 305, 0, 600, "g", false],
+    ["DISTILLATE", 0, 581, 0, 1162, "g", true],
+    ["VAPER", 5, 7, 0.7, 9, "unidades", false],
+    ["KUSH WATERHASH", 302, 219, 1.3, 136, "g", true],
+    ["Invernadero", 150, 96.5, 1.5, 43, "g", true],
+    ["BZ1", 701, 300, 2.3, 0, "g", true],
+    ["SUGAR", 20, 0, null, 0, "g", true],
+    ["CBD DRY", null, null, null, null, "g", true],
+  ]);
+  assertEquals(r.todos.filter((x) => x.tipo === "materia_prima").map((x) => x.producto), ["DISTILLATE"]);
+  // Los de «menos de 2 semanas» son los mismos, con las mismas cifras.
+  assertEquals(r.productos.map((x) => [x.producto, x.total, x.semanas, x.faltan]),
+               r.todos.filter((x) => x.avisa && x.semanas !== null && x.semanas < 2).map((x) => [x.producto, x.total, x.semanas, x.faltan]));
 });

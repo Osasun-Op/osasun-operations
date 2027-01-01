@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.08 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.09 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,24 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79, que se fusiona con el «sí» del propietario a ese PR. La T-0039 está fusionada (PR #78). Solo en pruebas; producción espera.
+T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80, que se fusiona con el «sí» del propietario a ese PR. La T-0030 y la T-0044 están fusionadas (PR #79). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0030 y T-0044 (PR #79; solo en pruebas, producción espera): segundo operario en el almacén y «He hecho menos»
+## 7.0 T-0046 · parte B (PR #80; solo en pruebas, producción espera): datos del panel nuevo del propietario
+
+**Encargo (propietario, 01/01/2027):** nueve datos que le faltan al servidor para el panel nuevo, sin cambiar lo que ya devuelven las funciones y sin que el panel vaya más lento.
+
+**Lo hecho:**
+1. **Migración `20270101161308_datos_panel`:** columnas de `cierres_caja`, tabla `avisos_vistos`, las tres funciones nuevas (`marcar_caja_revisada`, `marcar_aviso_visto`, `prevision_stock`) y, en las que ya existían, solo el trozo que cambia.
+2. **Servidor (`r4.ts`):** de la misma cuenta salen `faltan`, `unidad` y la lista completa (`todos`), que se guarda con cada lectura. Desplegadas `lista_stock` y `guardar_reparto`, las dos que la guardan.
+3. **`marcas_panel_json`** ya no calcula el estado entero del almacén para contar los problemas: `tiendas()` tarda la mitad que antes.
+4. **Jornada de cada mañana:** en el almacén, solo para el responsable y los ayudantes (`motor.operarios_almacen()`). La cuenta de pruebas conserva su horario y tiene jornada en cuanto se usa. No se ha borrado nada suyo.
+5. **Pruebas:** la SQL 74, dos comprobaciones más en la 54 y dos del servidor.
+
+---
+
+## 7.0 T-0030 y T-0044 (fusionada en el PR #79; solo en pruebas, producción espera): segundo operario en el almacén y «He hecho menos»
 
 **Encargo (propietario, 29/12/2026 a 01/01/2027):** desde el lunes 04/01, un ayudante de 9:00 a 12:30 que adelanta cajas y hace el recuento de la mañana. Las cajas, una sola lista para los dos. Y poder decir que se han hecho menos. Caso real: 30/12, V2 10 gr, pedía 20, se hicieron 15 y la app dio por hechas las 20.
 
@@ -1544,3 +1557,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.06 | 31/12/2026 | T-0040 (el pedido de cliente para una tienda entra en su stock), en el PR #77. La T-0045 está fusionada (PR #76). |
 | 2.07 | 31/12/2026 | T-0039 (reposición extra a una tienda el mismo día y el máximo en los envíos), en el PR #78. La T-0040 está fusionada (PR #77). |
 | 2.08 | 01/01/2027 | T-0030 y T-0044 (segundo operario en el almacén y «He hecho menos»), en el PR #79. La T-0039 está fusionada (PR #78). |
+| 2.09 | 01/01/2027 | T-0046 · parte B (datos del panel nuevo del propietario), en el PR #80. La T-0030 y la T-0044 están fusionadas (PR #79). |

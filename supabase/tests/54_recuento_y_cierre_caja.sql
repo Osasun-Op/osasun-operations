@@ -374,6 +374,15 @@ begin
   perform pg_temp.comprobar('Cuadrar otra vez «no coincide» con motivo: se guarda el motivo',
     not v_r ? 'error' and exists (select 1 from public.cierres_caja k where k.centro_id = pg_temp.d('BASAURI') and k.fecha = f
                                      and not k.coincide and k.motivo = 'Faltan cinco euros en el cajón' and k.z = 50), v_r::text);
+  -- T-0046: «revisada» se queda si la tienda repite lo mismo y se quita si cambia el motivo o la Z.
+  perform motor.marcar_caja_revisada_de('00000000-0000-4000-a000-000000000002', pg_temp.d('BASAURI'), f, pg_temp.a(f, '20:26'));
+  perform motor.cuadrar_caja_de(pg_temp.bas(), v_e, false, 'Faltan cinco euros en el cajón', pg_temp.a(f, '20:27'));
+  perform pg_temp.comprobar('Revisada: repetir el mismo cierre no la quita',
+    (select k.revisada_en = pg_temp.a(f, '20:26') from public.cierres_caja k where k.centro_id = pg_temp.d('BASAURI') and k.fecha = f));
+  perform motor.cuadrar_caja_de(pg_temp.bas(), v_e, false, 'Faltan seis euros en el cajón', pg_temp.a(f, '20:28'));
+  perform pg_temp.comprobar('Revisada: con otro motivo, hay que revisarla otra vez',
+    (select k.revisada_en is null and k.revisada_por is null from public.cierres_caja k where k.centro_id = pg_temp.d('BASAURI') and k.fecha = f));
+  perform motor.cuadrar_caja_de(pg_temp.bas(), v_e, false, 'Faltan cinco euros en el cajón', pg_temp.a(f, '20:29'));
   -- Sin depender de las bolsas ya entregadas: el último día pendiente es este, con el efectivo de la app (13), y el total
   -- es la suma de los cierres pendientes.
   perform pg_temp.comprobar('«Recibe la bolsa» del día siguiente espera el efectivo de la app',
