@@ -1,6 +1,11 @@
 # OSASUN OPERATIONS — Contratos entre la base de datos y las pantallas (V1)
 
-**Versión:** 1.62 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+**Versión:** 1.63 · **Fecha:** 01/01/2027 · **Autor:** agente de base de datos · **Estado:** aprobado (PR #1 y #2). ✅ = publicado en el proyecto de pruebas (Tareas 2 a 24) y, desde la Tarea 25, también en producción. 🧪 = solo en pruebas: lo de tiendas **no** pasa a producción al fusionar su PR, sino cuando el propietario lo apruebe tras probarlo en Basauri y Portugalete.
+
+> **Cambios en 1.63 (T-0047, ampliación) — para Lovable (ventana de preparar el reparto, el envío y la reposición extra).** 🧪 = solo en pruebas. En las categorías con «se produce por categoría» del catálogo (hoy, Invernadero y Flores Indoor) las variedades van cambiando: se ven las ventas de toda la categoría (decisión del propietario, 01/01/2027).
+> 1. **`ventas_stock_tiendas()`** (§3.14 bis) trae una clave nueva, **`categorias`**. En cada tienda, encima de los productos de una categoría, pintar una línea por cada formato: `datos.categorias.reparto[tienda.id]?.[producto.categoria]` es la lista, ya en orden, y de cada uno se pinta `texto` tal cual: «Toda la categoría, 4 gr: vende 7,5 · tiene 12». En el envío, `datos.categorias.envio[…]`; la reposición extra usa `reparto`.
+> 2. Si la categoría no está en esa lista, no se pinta nada: es una categoría normal. **No comparar con los nombres** «Invernadero» o «Flores Indoor»: lo decide el catálogo.
+> 3. **En las variedades no hay que cambiar nada:** su `texto` ya viene solo con lo que tiene, «Tiene 3». Los demás productos, como hasta ahora.
 
 > **Cambios en 1.62 (T-0037) — para Lovable (tablet de las tiendas; y el panel, para enseñarlo).** 🧪 = solo en pruebas. Descuento de empleado en la venta (decisión del propietario, 30/12/2026 y 01/01/2027). Nada de lo que ya había cambia de forma: sin `empleado`, todo sigue igual.
 > 1. **Tablet, al cobrar:** si `catalogo_venta().descuento_empleado` no es `null`, un interruptor con su `texto` («Descuento de empleado (30 %)»), apagado en cada venta nueva. El porcentaje sale siempre de ahí: no escribirlo en la pantalla. Con Glovo se esconde y se apaga.
@@ -823,7 +828,10 @@ Lo que vende y lo que tiene cada tienda de cada producto, para decidir qué marc
 ```
 { fecha: "2027-04-12",
   reparto: { "<id de la tienda>": { "<clave>": { vende: 2.3, tiene: 4, texto: "Vende 2,3 · tiene 4" } } },
-  envio:   { "<id de la tienda>": { "<clave>": { vende: 5, tiene: 7, texto: "Vende 5 a la semana · tiene 7" } } } }
+  envio:   { "<id de la tienda>": { "<clave>": { vende: 5, tiene: 7, texto: "Vende 5 a la semana · tiene 7" } } },
+  categorias: {
+    reparto: { "<id de la tienda>": { "<categoria>": [ { formato: "4 gr", vende: 7.5, tiene: 12, texto: "Toda la categoría, 4 gr: vende 7,5 · tiene 12" } ] } },
+    envio:   { "<id de la tienda>": { "<categoria>": [ { formato: "4 gr", vende: 20, tiene: 12, texto: "Toda la categoría, 4 gr: vende 20 a la semana · tiene 12" } ] } } } }
 ```
 - Las tiendas son las de `catalogo().tiendas.reparto` y `.envio`, por su `id`. La `<clave>` es la de `catalogo().productos[].clave` («V2|4 gr»). Están todos los productos, también los que no se venden (0).
 - **`vende`**, con un decimal como mucho:
@@ -831,6 +839,10 @@ Lo que vende y lo que tiene cada tienda de cada producto, para decidir qué marc
   - **Envío:** lo de las 4 semanas anteriores ÷ 4.
   - Cuentan las ventas, los regalos y las entregas de pendientes, sin las anuladas: lo mismo que en el +35 %. Lo de hoy no entra.
 - **`tiene`:** el stock de ahora de la tienda según la app, sin lo que va de camino. GIPUZKOA, Donosti y Rentería juntas. Puede ser negativo («tiene −2»).
+- **`categorias`** (T-0047, ampliación 🧪): solo las que tienen «se produce por categoría» en el catálogo (§4.6), con el nombre de `catalogo().productos[].categoria` y un elemento por formato, en el orden del catálogo. Sin ninguna marcada, `{}`.
+  - **`vende`:** la suma de todas sus variedades, **también las ya desactivadas**, con las mismas reglas de arriba.
+  - **`tiene`:** la suma de las variedades que salen en la lista.
+  - **Sus variedades,** en `reparto` y `envio`, llevan el `texto` «Tiene 3» (o «Tiene −2»). `vende` sigue viniendo, pero no se enseña.
 - Con `stock_almacen_activo` en `false`, `catalogo()` da los nombres de la hoja y las claves pueden no coincidir: no se pinta nada.
 
 ### 3.15 `reparto_de_hoy_detalle(tipo)` ✅ (Tarea 10)
