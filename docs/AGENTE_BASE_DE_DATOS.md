@@ -1,6 +1,6 @@
 # Agente de base de datos — Instrucciones
 
-**Versión:** 2.15 · **Fecha:** 01/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
+**Versión:** 2.16 · **Fecha:** 02/01/2027 · **Emite:** coordinador del proyecto · **Aprueba:** propietario de Osasun
 
 ---
 
@@ -80,11 +80,23 @@ Antes del 07/11/2026, la tarea activa era la de la sección «Tarea activa» de 
 
 ## Tarea activa
 
-T-0047 · ampliación (ventas de toda la categoría al preparar el reparto), en el PR #86, que se fusiona con el «sí» del propietario a ese PR. La T-0037 está fusionada (PR #85). Solo en pruebas; producción espera.
+T-0049 (Durango, los sábados, solo por la mañana), en el PR #87, que se fusiona con el «sí» del propietario a ese PR. La T-0047 · ampliación está fusionada (PR #86). Solo en pruebas; producción espera.
 
 ---
 
-## 7.0 T-0047 · ampliación (PR #86; solo en pruebas, producción espera): ventas de toda la categoría
+## 7.0 T-0049 (PR #87; solo en pruebas, producción espera): Durango, los sábados solo por la mañana
+
+**Encargo (propietario, 02/01/2027):** «Durango los sábados solo tiene el turno de mañana. Siempre».
+
+**Lo hecho** (migración `20270102170526_durango_sabados`; solo datos de Durango, sin cambiar funciones):
+1. **Horario:** fuera el turno de tarde del sábado, en `horario_tienda` y en la ficha de su cuenta.
+2. **Plantillas:** «Cierre de la mañana» y «Apertura de la tarde», de lunes a viernes. «Recuento de cajas» y «Cierre del día» van con la última hora del horario: el sábado, 13:00 y 13:20.
+3. **Comprobado:** hasta cuándo se marca, «Explica…», retrasos, correo de las 21:45, «Falta el cierre» y ventas para el envío.
+4. **Pruebas:** la SQL 80.
+
+---
+
+## 7.0 T-0047 · ampliación (fusionada en el PR #86; solo en pruebas, producción espera): ventas de toda la categoría
 
 **Encargo (propietario, 01/01/2027):** en las categorías cuyas variedades van cambiando, lo que vende cada variedad engaña. Al preparar el reparto, el envío o la reposición extra, ver lo que vende toda la categoría.
 
@@ -1635,3 +1647,4 @@ Sale de la primera prueba real del propietario y de Eder. Lee antes `ESTADO_DEL_
 | 2.13 | 01/01/2027 | T-0047 (ventas y stock de las tiendas), en el PR #84. La T-0038 está fusionada (PR #83). |
 | 2.14 | 01/01/2027 | T-0037 (descuento de empleado en la venta), en el PR #85. La T-0047 está fusionada (PR #84). |
 | 2.15 | 01/01/2027 | T-0047 · ampliación (ventas de toda la categoría al preparar el reparto), en el PR #86. La T-0037 está fusionada (PR #85). |
+| 2.16 | 02/01/2027 | T-0049 (Durango, los sábados, solo por la mañana), en el PR #87. La T-0047 · ampliación está fusionada (PR #86). |
